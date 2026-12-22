@@ -453,3 +453,21 @@ describe('MMGISMapControlAdapter basemap groups', () => {
         await unmount()
     })
 })
+
+test('unloading while measuring takes the label and the cursor with it', async () => {
+    withVars({ showMeasure: true })
+    const { container, unmount } = await mount(<MMGISMapControlAdapter />)
+    await click(container.querySelector<HTMLElement>('[title="Measure distance"]')!)
+    await emit('map:click', { lat: 1, lng: 2 })
+    await emit('map:mousemove', { lat: 3, lng: 4 })
+    const calls = (name: string) =>
+        request.mock.calls.filter(([called]) => called === name).map(([, params]) => params)
+    expect(calls('map:setLabel')).toHaveLength(1)
+    expect(calls('map:setCursor')).toEqual([{ cursor: 'crosshair' }])
+    const removedBefore = calls('map:removeOverlay').length
+
+    await unmount()
+
+    expect(calls('map:removeOverlay').length).toBeGreaterThan(removedBefore)
+    expect(calls('map:setCursor').slice(1)).toEqual([{ cursor: '' }])
+})

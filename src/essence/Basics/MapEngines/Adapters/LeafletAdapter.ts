@@ -412,6 +412,12 @@ export default class LeafletAdapter implements IMapEngine<any, any, any>, IMapEn
         return this._container!
     }
 
+    setCursor(cursor: string | null): void {
+        // On the container itself: Leaflet's own `leaflet-grab` rule is there,
+        // and would win over a cursor inherited from a parent.
+        this.getContainer().style.cursor = cursor ?? ''
+    }
+
     /**
      * Capture the current Leaflet view as a PNG Blob result.
      *

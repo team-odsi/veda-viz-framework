@@ -233,8 +233,22 @@ export const MAP_CHANNELS: Record<string, ChannelDef> = {
         params: z.object({ id: z.string(), latlng: LatLngLike, mount: z.unknown() }),
         result: z.literal(true),
     }),
+    'map:setLabel': command({
+        doc:
+            'Show a line of text at a coordinate. Another call with the same `id` ' +
+            'replaces it, and `map:removeOverlay` takes it down',
+        params: z.object({ id: z.string(), latlng: LatLngLike, text: z.string() }),
+        result: z.literal(true),
+    }),
+    'map:setCursor': command({
+        doc:
+            'Show a CSS cursor over the map. `null` goes back to the usual one, ' +
+            'whichever plugin set the cursor',
+        params: z.object({ cursor: z.string().nullable() }),
+        result: z.literal(true),
+    }),
     'map:removeOverlay': command({
-        doc: 'Remove an overlay made with `map:addOverlay`',
+        doc: 'Remove what `map:addOverlay` or `map:setLabel` put on the map',
         params: z.object({ id: z.string() }),
         result: z.literal(true),
     }),

@@ -73,6 +73,13 @@ export interface IMapEngine<
     getContainer(): HTMLElement
 
     /**
+     * Show a CSS cursor over the map, in place of the ones the engine picks.
+     * `null` goes back to those. Dragging the map keeps its own cursor on
+     * deck.gl, and so do clickable features on Leaflet.
+     */
+    setCursor(cursor: string | null): void
+
+    /**
      * Capture the current map view as a PNG image.
      *
      * Each engine owns the capture strategy for its rendering technology:
