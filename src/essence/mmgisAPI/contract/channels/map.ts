@@ -21,10 +21,7 @@ const PointerEvent = z.looseObject({
     containerPoint: z.object({ x: z.number(), y: z.number() }).optional(),
 })
 
-const FitTarget = z.union([
-    z.tuple([LatLngLike, LatLngLike]),
-    z.object({ southWest: LatLngLike, northEast: LatLngLike }),
-])
+const Corners = z.tuple([LatLngLike, LatLngLike])
 
 const ComparisonLayout = z.enum(['swipe', 'sideBySide'])
 
@@ -155,8 +152,14 @@ export const MAP_CHANNELS: Record<string, ChannelDef> = {
     'map:fitBounds': command({
         doc: 'Fit map to bounds',
         params: z.union([
-            FitTarget,
-            z.object({ bounds: FitTarget, options: z.looseObject({}).optional() }),
+            Corners,
+            z.object({
+                bounds: z.union([
+                    Corners,
+                    z.object({ southWest: LatLngLike, northEast: LatLngLike }),
+                ]),
+                options: z.looseObject({}).optional(),
+            }),
         ]),
         result: z.literal(true),
     }),

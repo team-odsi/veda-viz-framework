@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { command, event, none, type ChannelDef } from '../define'
 import { DateTime, TimeWindow } from '../types'
 
+const Time = z.union([z.string(), z.number()])
+
 export const TIME_CHANNELS: Record<string, ChannelDef> = {
     'time:changed': event({
         doc:
@@ -13,8 +15,9 @@ export const TIME_CHANNELS: Record<string, ChannelDef> = {
     'time:changeRequested': event({
         doc:
             'Emitted by a plugin to ask core to commit a new time window. ISO 8601 ' +
-            'strings. Ignored while time is disabled for the mission',
-        payload: TimeWindow,
+            'strings. Without a `currentTime`, `endTime` is used. Ignored while time ' +
+            'is disabled for the mission',
+        payload: TimeWindow.partial({ currentTime: true }),
     }),
     'time:layersReloaded': event({
         doc: 'Layers were reloaded for a new time',
@@ -74,13 +77,15 @@ export const TIME_CHANNELS: Record<string, ChannelDef> = {
         result: z.enum(['range', 'point']).nullable(),
     }),
     'time:set': command({
-        doc: 'Set time range',
+        doc:
+            'Set time range. With `isRelative`, the times are offsets from now, in ' +
+            'seconds or as `hh:mm:ss`',
         params: z.object({
-            startTime: z.string(),
-            endTime: z.string(),
+            startTime: Time,
+            endTime: Time,
             isRelative: z.boolean().optional(),
-            timeOffset: z.string().optional(),
-            currentTime: z.string().nullish(),
+            timeOffset: Time.optional(),
+            currentTime: Time.nullish(),
             customTimes: z.unknown().optional(),
         }),
         result: z.boolean(),

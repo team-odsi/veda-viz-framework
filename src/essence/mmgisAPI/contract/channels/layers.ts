@@ -227,14 +227,14 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         doc:
             'Whether a layer has loaded, or every layer when called with none. `null` ' +
             'until it is known',
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(z.object({ status: z.string(), message: z.string().nullable() })),
     }),
     'layers:getDataCoverage': command({
         doc:
             'Whether a layer has data at the current time, and when it has data. ' +
             'Every layer when called with none',
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(LayerDataCoverage),
     }),
     'layers:getTemporalExtent': command({
@@ -251,14 +251,14 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
             'the period holding the cursor, not the whole Time Control window, unless ' +
             'the layer lists Data Dates (`time.dataDates`): see `getLayerStartTime` ' +
             'in the Main JavaScript API',
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(TemporalExtent),
     }),
     'layers:getRuns': command({
         doc:
             'The model runs a layer offers and the one it is pinned to. `null` for a ' +
             'layer without runs; every layer that has them when called with none',
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(LayerRuns),
     }),
     'layers:setRun': command({
@@ -272,7 +272,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         doc:
             'Where a layer sits on the map. Asking for every layer at once is slow. ' +
             '`null` when it is not known',
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(Bounds),
     }),
     'layers:getLegend': command({
@@ -282,14 +282,14 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
             '(numbers or null when unset), `unit` (`{ label }` or null), `swatches` ' +
             '(`{ color, label }[]` or null), and `colormap` (name or null). A layer ' +
             "whose legend fails to build answers `type: 'none'`",
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(LayerLegend),
     }),
     'layers:getCogCapabilities': command({
         doc:
             'Whether a layer has a colormap, can change it, and has had it changed. ' +
             'Every layer when called with none',
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(CogCapabilities),
     }),
     'layers:getColormaps': command({
@@ -320,9 +320,9 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
             'ramp, the ramp is refused too)',
         params: z.object({
             layerUUID: LayerId,
-            colormap: z.string().optional(),
-            min: z.number().optional(),
-            max: z.number().optional(),
+            colormap: z.string().nullish(),
+            min: z.number().nullish(),
+            max: z.number().nullish(),
         }),
         result: z.boolean(),
     }),
@@ -341,7 +341,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         doc:
             'The TiTiler service a layer uses, or `null` when it has none. Every ' +
             'layer when called with none',
-        params: LayerId.optional(),
+        params: LayerId.nullish(),
         result: oneOrAll(z.string()),
     }),
 }

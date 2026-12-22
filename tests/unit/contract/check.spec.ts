@@ -267,3 +267,31 @@ describe('hook', () => {
         expect(report).not.toHaveBeenCalled()
     })
 })
+
+describe('plugin declarations that cannot be read', () => {
+    const build = (config: object) => {
+        const check = createBusCheck({
+            channels,
+            pluginConfigs: [config, { id: 'known', events: { said: { doc } } }],
+            report,
+        })
+        check('emit', 'plugin:known:said')
+        return report.mock.calls.flat()
+    }
+
+    test('a broken entry is reported with its plugin, and the others still count', () => {
+        const [message, ...rest] = build({ id: 'broken', events: { s: null } })
+        expect(message).toMatch(/^\[mmgisAPI\] plugin "broken": its channels could not be read: /)
+        expect(rest).toEqual([])
+    })
+
+    test('a plugin with nothing in `events` is fine', () => {
+        expect(build({ id: 'empty', events: null })).toEqual([])
+    })
+
+    test('an unknown type name is reported', () => {
+        expect(build({ id: 'typo', events: { s: { type: 'TimeWindw', doc } } })).toEqual([
+            '[mmgisAPI] plugin "typo": "s" has the unknown type "TimeWindw", so it is not checked',
+        ])
+    })
+})

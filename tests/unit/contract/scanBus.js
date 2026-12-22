@@ -357,10 +357,14 @@ export const scanSource = (files, pluginIds) => {
     return { uses, unresolved }
 }
 
-const isSource = (file) =>
+/** Plugins installed into a checkout, which are not part of this repository. */
+const INSTALLED_PLUGINS = /^src\/essence\/[^/]*(Plugin|Private)-Tools/
+
+export const isSource = (file) =>
     /\.(jsx?|tsx?)$/.test(file) &&
     !/\.(spec|test|d)\.[jt]sx?$/.test(file) &&
-    !/(^|\/)(__tests__|__mocks__)\//.test(file)
+    !/(^|\/)(__tests__|__mocks__)\//.test(file) &&
+    !INSTALLED_PLUGINS.test(file)
 
 let repoScan
 

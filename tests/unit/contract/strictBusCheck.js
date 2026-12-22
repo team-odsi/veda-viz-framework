@@ -3,13 +3,19 @@ import { createBusCheck } from '../../../src/essence/mmgisAPI/contract/check'
 import { installBusCheck } from '../../../src/essence/mmgisAPI/contract/hook'
 import { readPluginConfigs } from './readPluginConfigs'
 
+const problems = []
+
 const strictCheck = createBusCheck({
     channels: CHANNELS,
     pluginConfigs: readPluginConfigs().map(({ config }) => config),
     report: (message) => {
+        problems.push(message)
         throw new Error(message)
     },
 })
+
+/** What has been reported since the last call. */
+export const takeBusProblems = () => problems.splice(0)
 
 /** From here on, anything undeclared sent over the real event bus throws. */
 export const installStrictBusCheck = () => installBusCheck(strictCheck)

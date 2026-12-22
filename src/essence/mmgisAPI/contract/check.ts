@@ -33,21 +33,30 @@ const isAlwaysAllowed = (op: Op, name: string): boolean =>
 
 const declarePluginChannels = (
     declared: Map<string, ChannelDef>,
-    { id, events = {}, commands = {} }: PluginConfig
+    { id, events, commands }: PluginConfig,
+    report: Options['report']
 ) => {
     if (!id) return
     // Only a shared type can be checked; other payload text is for readers.
-    const schemaOf = ({ type }: PluginEntry) => TYPES[type] ?? z.unknown()
-    for (const [name, entry] of Object.entries(events)) {
+    const schemaOf = (name: string, { type }: PluginEntry) => {
+        if (type && !Object.keys(TYPES).includes(type)) {
+            report(
+                `[mmgisAPI] plugin "${id}": "${name}" has the unknown type "${type}", so it is not checked`
+            )
+            return z.unknown()
+        }
+        return type ? TYPES[type] : z.unknown()
+    }
+    for (const [name, entry] of Object.entries(events ?? {})) {
         declared.set(
             `${PLUGIN_PREFIX}${id}:${name}`,
-            event({ payload: schemaOf(entry), doc: entry.doc })
+            event({ payload: schemaOf(name, entry), doc: entry.doc })
         )
     }
-    for (const [name, entry] of Object.entries(commands)) {
+    for (const [name, entry] of Object.entries(commands ?? {})) {
         declared.set(
             `${PLUGIN_PREFIX}${id}:${name}`,
-            command({ params: schemaOf(entry), result: z.unknown(), doc: entry.doc })
+            command({ params: schemaOf(name, entry), result: z.unknown(), doc: entry.doc })
         )
     }
 }
@@ -117,7 +126,14 @@ const schemaFor = (op: Op, def: ChannelDef): z.ZodType => {
  */
 export const createBusCheck = ({ channels, pluginConfigs, report }: Options): BusCheck => {
     const declared = new Map<string, ChannelDef>()
-    pluginConfigs.forEach((config) => declarePluginChannels(declared, config))
+    pluginConfigs.forEach((config: PluginConfig) => {
+        try {
+            declarePluginChannels(declared, config, report)
+        } catch (err) {
+            const reason = err instanceof Error ? err.message : 'unknown error'
+            report(`[mmgisAPI] plugin "${config.id}": its channels could not be read: ${reason}`)
+        }
+    })
     Object.entries(channels).forEach(([name, def]) => declared.set(name, def))
 
     const findDeclaration = (op: Op, name: string): ChannelDef | undefined => {

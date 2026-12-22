@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { scanRepo, scanSource } from './scanBus'
+import { isSource, scanRepo, scanSource } from './scanBus'
 
 const CLIENT = 'src/essence/Tools/_shared/adapters/mmgisAPI.ts'
 
@@ -172,5 +172,16 @@ describe('the repository', () => {
             'src/essence/Tools/_shared/adapters/whenMMGISHandlerReady.ts',
             'src/essence/mmgisAPI/mmgisAPI.js',
         ].sort())
+    })
+})
+
+describe('files that are scanned', () => {
+    test.each([
+        ['src/essence/Tools/AOI/AOITool.js', true],
+        ['src/essence/Acme-Plugin-Tools/Acme/AcmeTool.js', false],
+        ['src/essence/My-Private-Tools/Mine/MineTool.js', false],
+        ['src/essence/Tools/AOI/__tests__/a.spec.ts', false],
+    ])('%s: %s', (file, expected) => {
+        expect(isSource(file)).toBe(expected)
     })
 })
