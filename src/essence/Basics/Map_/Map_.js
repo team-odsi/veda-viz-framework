@@ -47,7 +47,13 @@ import {
     LeafletAdapter,
     DeckGLAdapter,
 } from '../MapEngines/index'
-import { plainPicks } from './mapEventPayloads'
+import {
+    drawPayload,
+    featureClickPayload,
+    plainPicks,
+    pointerPayload,
+    viewPayload,
+} from './mapEventPayloads'
 import { basemapGroupsConfig, resolveInitialBasemap } from './basemapStyles'
 import {
     basemapGroupLayerIds,
@@ -480,20 +486,21 @@ let Map_ = {
             _providerCleanups.push(() => MapPopup_.hide())
 
             // Engine event re-emits — translate adapter events onto the bus
-            const reEmit = (engineEvent, busEvent) => {
-                const handler = (payload) => window.mmgisAPI.emit(busEvent, payload)
+            const reEmit = (engineEvent, busEvent, toPayload) => {
+                const handler = (event) =>
+                    window.mmgisAPI.emit(busEvent, toPayload(event))
                 engine.on(engineEvent, handler)
                 _providerCleanups.push(() => engine.off(engineEvent, handler))
             }
-            reEmit('drawstart', 'map:drawstart')
-            reEmit('drawvertex', 'map:drawvertex')
-            reEmit('drawcomplete', 'map:drawcomplete')
-            reEmit('drawcancel', 'map:drawcancel')
-            reEmit('move', 'map:move')
-            reEmit('moveend', 'map:moveend')
+            reEmit('drawstart', 'map:drawstart', drawPayload)
+            reEmit('drawvertex', 'map:drawvertex', drawPayload)
+            reEmit('drawcomplete', 'map:drawcomplete', drawPayload)
+            reEmit('drawcancel', 'map:drawcancel', drawPayload)
+            reEmit('move', 'map:move', () => viewPayload(engine))
+            reEmit('moveend', 'map:moveend', () => viewPayload(engine))
             // Pointer streams consumed by plugins (e.g. measure tools, overlays).
-            reEmit('click', 'map:click')
-            reEmit('mousemove', 'map:mousemove')
+            reEmit('click', 'map:click', pointerPayload)
+            reEmit('mousemove', 'map:mousemove', pointerPayload)
             // The engine says its basemap layers changed (a toggle from any
             // caller, or a new style); the bus carries the groups' new states.
             const onBasemapLayers = () => {
@@ -507,11 +514,11 @@ let Map_ = {
 
             // Feature click → bus. Plugins (e.g. AOI Inspect) consume
             // `map:featureClick` to react to clicks on layers created via
-            // `map:createLayer`. The whole pick result is forwarded so
+            // `map:createLayer`. Every click is reported, so that
             // consumers can filter by layerId or react to empty-space clicks.
             if (typeof engine.onFeatureClick === 'function') {
                 const off = engine.onFeatureClick((info) =>
-                    window.mmgisAPI.emit('map:featureClick', info)
+                    window.mmgisAPI.emit('map:featureClick', featureClickPayload(info))
                 )
                 if (typeof off === 'function') _providerCleanups.push(off)
             }

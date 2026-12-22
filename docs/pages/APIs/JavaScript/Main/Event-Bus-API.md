@@ -275,15 +275,15 @@ const MyPluginTool = {
 | Event | Payload | Description |
 |-------|---------|-------------|
 | `map:basemapGroupsChanged` | `{ groups: BasemapGroup[] }` | A basemap group was shown or hidden, or a basemap with other groups was chosen |
-| `map:click` | `{ lat: number, lng: number, latlng: LatLng, containerPoint?: { x: number, y: number } }` | Bundled plugins only. The map was clicked, away from any drawing in progress |
+| `map:click` | `{ lat: number, lng: number, latlng: LatLng, containerPoint?: { x: number, y: number } }` | The map was clicked, away from any drawing in progress |
 | `map:drawcancel` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle' }` | A drawing session ended without a finished feature |
 | `map:drawcomplete` | `{ feature: Feature }` | A drawing was finished. No `map:drawcancel` follows |
 | `map:drawstart` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle' }` | A drawing session started |
 | `map:drawvertex` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle', vertices: LatLngLike[] }` | A vertex was placed. A rectangle or circle reports only its first corner or centre |
-| `map:featureClick` | `any` | Bundled plugins only. The map was clicked. Carries `feature` (null for empty space), `layerId`, `latlng` and `pixel`; on Leaflet and deck.gl the feature may be the engine's own object |
-| `map:mousemove` | `{ lat: number, lng: number, latlng: LatLng, containerPoint?: { x: number, y: number } }` | Bundled plugins only. The pointer moved over the map |
-| `map:move` | `any` | Bundled plugins only. The view is changing. deck.gl sends `{ longitude, latitude, zoom, … }`; Leaflet sends its own event object |
-| `map:moveend` | `any` | Bundled plugins only. The view stopped changing. deck.gl sends `{ longitude, latitude, zoom, … }`; Leaflet sends its own event object |
+| `map:featureClick` | `{ feature: Feature \| null, layerId?: LayerId, latlng?: LatLng, pixel?: { x: number, y: number } }` | The map was clicked. `feature` is null for empty space, where deck.gl leaves the other fields out. Its `properties` are empty for a deck.gl layer whose data is not GeoJSON |
+| `map:mousemove` | `{ lat: number, lng: number, latlng: LatLng, containerPoint?: { x: number, y: number } }` | The pointer moved over the map |
+| `map:move` | `{ longitude: number, latitude: number, zoom: number, bearing: number, pitch: number }` | The view is changing. `bearing` and `pitch` are 0 on Leaflet |
+| `map:moveend` | `{ longitude: number, latitude: number, zoom: number, bearing: number, pitch: number }` | The view stopped changing. `bearing` and `pitch` are 0 on Leaflet |
 
 <!-- /bus -->
 
