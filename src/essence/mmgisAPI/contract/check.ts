@@ -105,15 +105,6 @@ const findCopyProblems = (value: unknown): string[] => {
     return path ? [at(path, 'cannot be copied to another window')] : []
 }
 
-const findKindProblem = (op: Op, name: string, { kind }: ChannelDef): string | null => {
-    // Buttons set up in a mission trigger a plugin's command by emitting it.
-    if (op === 'emit' && kind === 'command' && !name.startsWith(PLUGIN_PREFIX)) {
-        return 'is a command, so it must be requested'
-    }
-    if (op === 'request' && kind === 'event') return 'is an event, so it cannot be requested'
-    return null
-}
-
 const schemaFor = (op: Op, def: ChannelDef): z.ZodType => {
     if (def.kind === 'event') return def.payload
     return op === 'answer' ? def.result : def.params
@@ -157,8 +148,10 @@ export const createBusCheck = ({ channels, pluginConfigs, report }: Options): Bu
         }
         if (op === 'on' || op === 'provide') return []
 
-        const kindProblem = findKindProblem(op, name, def)
-        if (kindProblem) return [kindProblem]
+        // The reverse is allowed: buttons set up in a mission emit commands.
+        if (op === 'request' && def.kind === 'event') {
+            return ['is an event, so it cannot be requested']
+        }
 
         const { error } = schemaFor(op, def).safeParse(data)
         return [

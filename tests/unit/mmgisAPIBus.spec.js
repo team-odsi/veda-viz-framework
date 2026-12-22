@@ -1,4 +1,4 @@
-import { test, expect, vi, afterEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 // Viewer_ drags the photosphere, model and PDF viewers in with it, and
 // with them a bundled THREE build, react-pdf and WebVR. Nothing in this
@@ -7,6 +7,7 @@ import { test, expect, vi, afterEach } from 'vitest'
 vi.mock('../../src/essence/Basics/Viewer_/Viewer_', () => ({ default: {} }))
 
 import { mmgisAPI } from '../../src/essence/mmgisAPI/mmgisAPI'
+import { ALIASES } from '../../src/essence/mmgisAPI/contract/aliases'
 import { installBusCheck } from '../../src/essence/mmgisAPI/contract/hook'
 
 // These tests are about delivery, and use names no channel is declared under.
@@ -115,4 +116,129 @@ test('specific listeners run before wildcards', () => {
 
     mmgisAPI.emit('test:precedence', {})
     expect(order).toEqual(['specific', 'wildcard'])
+})
+
+describe('old names', () => {
+    let count = 0
+    let warn
+    let oldName
+    let newName
+
+    // A fresh pair each time, since a warning is only given once per name.
+    beforeEach(() => {
+        count += 1
+        oldName = `test:old${count}`
+        newName = `test:new${count}`
+        ALIASES[oldName] = {
+            to: newName,
+            toNew: ({ name }) => ({ id: name }),
+            toOld: ({ id }) => ({ name: id }),
+        }
+        warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+    afterEach(() => {
+        delete ALIASES[oldName]
+    })
+
+    const collect = (event) => {
+        const seen = []
+        listen(event, (data) => seen.push(data))
+        return seen
+    }
+
+    test('a listener under the old name gets the old payload', () => {
+        const seen = collect(oldName)
+        mmgisAPI.emit(newName, { id: 'a' })
+        expect(seen).toEqual([{ name: 'a' }])
+    })
+
+    test('emitting the old name reaches listeners of both names once', () => {
+        const old = collect(oldName)
+        const current = collect(newName)
+        mmgisAPI.emit(oldName, { name: 'a' })
+        expect(current).toEqual([{ id: 'a' }])
+        expect(old).toEqual([{ name: 'a' }])
+    })
+
+    test('without a conversion the payload is passed on as it is', () => {
+        ALIASES[oldName] = { to: newName }
+        const old = collect(oldName)
+        const current = collect(newName)
+        mmgisAPI.emit(oldName, { a: 1 })
+        expect([old, current]).toEqual([[{ a: 1 }], [{ a: 1 }]])
+    })
+
+    test('off removes a listener registered under the old name', () => {
+        const heard = vi.fn()
+        mmgisAPI.on(oldName, heard)
+        mmgisAPI.off(oldName, heard)
+        mmgisAPI.emit(newName, { id: 'a' })
+        expect(heard).not.toHaveBeenCalled()
+    })
+
+    test('a wildcard listener hears the current name once', () => {
+        const seen = []
+        listen('*', (type, data) => seen.push([type, data]))
+        mmgisAPI.emit(oldName, { name: 'a' })
+        expect(seen).toEqual([[newName, { id: 'a' }]])
+    })
+
+    test('says once that the name has changed', () => {
+        listen(oldName, () => {})
+        mmgisAPI.emit(oldName, { name: 'a' })
+        mmgisAPI.emit(oldName, { name: 'b' })
+        expect(warn.mock.calls).toEqual([
+            [`[mmgisAPI] "${oldName}" is now "${newName}"`],
+        ])
+    })
+
+    test('a payload that cannot be converted is logged, not thrown', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const current = collect(newName)
+        const old = collect(oldName)
+        expect(() => mmgisAPI.emit(oldName)).not.toThrow()
+        expect(() => mmgisAPI.emit(newName)).not.toThrow()
+        expect(old).toEqual([])
+        expect(current).toEqual([undefined])
+        expect(error).toHaveBeenCalledTimes(2)
+    })
+
+    test('emitting an old name for a command calls its provider', () => {
+        const provider = vi.fn()
+        cleanups.push(mmgisAPI.provide(newName, provider))
+        mmgisAPI.emit(oldName, { name: 'a' })
+        expect(provider).toHaveBeenCalledWith({ id: 'a' })
+    })
+})
+
+describe('emitting a command', () => {
+    const provide = (name, handler) => cleanups.push(mmgisAPI.provide(name, handler))
+
+    test('calls its provider before emit returns, and still reaches listeners', () => {
+        const calls = []
+        provide('test:command', (data) => calls.push(['provider', data]))
+        listen('test:command', (data) => calls.push(['listener', data]))
+        mmgisAPI.emit('test:command', { a: 1 })
+        expect(calls).toEqual([
+            ['provider', { a: 1 }],
+            ['listener', { a: 1 }],
+        ])
+    })
+
+    test.each([
+        ['throws', () => { throw new Error('boom') }],
+        ['rejects', async () => { throw new Error('boom') }],
+    ])('a provider that %s is logged and does not stop listeners', async (_how, handler) => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const heard = vi.fn()
+        provide('test:failing', handler)
+        listen('test:failing', heard)
+        mmgisAPI.emit('test:failing')
+        await Promise.resolve()
+        expect(heard).toHaveBeenCalledTimes(1)
+        expect(error).toHaveBeenCalledWith(
+            expect.stringContaining('test:failing'),
+            expect.any(Error)
+        )
+    })
 })

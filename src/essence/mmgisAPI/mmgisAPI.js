@@ -7,6 +7,7 @@ import Login from '../Ancillary/Login/Login'
 import LegendTool from '../Tools/Legend/LegendTool.js'
 import mitt from 'mitt'
 import { registerCoreProviders } from './providers'
+import { findAlias, oldNamesOf } from './contract/aliases'
 import { awaitBusCheck, checkBus } from './contract/hook'
 
 import $ from 'jquery'
@@ -28,6 +29,56 @@ const events = mitt()
 
 // Request/Response handler registry for async data retrieval
 const handlers = new Map()
+
+const warnedOldNames = new Set()
+
+/** The channel an old name now stands for, if it is one. Warns once per name. */
+const resolveOldName = (name) => {
+    const alias = findAlias(name)
+    if (alias && !warnedOldNames.has(name)) {
+        warnedOldNames.add(name)
+        console.warn(`[mmgisAPI] "${name}" is now "${alias.to}"`)
+    }
+    return alias
+}
+
+const convert = (toPayload, data) => (toPayload ? toPayload(data) : data)
+
+/**
+ * Pass a payload to everyone concerned with a channel. Each is called on its
+ * own, so that one that fails is reported and the rest still hear it.
+ */
+const deliver = (event, data) => {
+    const report = (label, err) =>
+        console.error(`[mmgisAPI] ${label} for "${event}" threw:`, err)
+    const run = (label, fn) => {
+        try {
+            return fn()
+        } catch (err) {
+            report(label, err)
+        }
+    }
+    // Reads events.all — mitt's published subscriber map — rather than calling
+    // events.emit, so each listener can be isolated. It restates two of mitt's
+    // rules: specific listeners before wildcards, and wildcards called with
+    // (type, data). A mitt upgrade is a place to re-check both.
+    //
+    // Copied before iterating: a handler may subscribe or unsubscribe mid-emit.
+    const listenersOf = (name) => [...(events.all.get(name) || [])]
+
+    if (handlers.has(event)) {
+        const answer = run('provider', () => handlers.get(event)(data))
+        Promise.resolve(answer).catch((err) => report('provider', err))
+    }
+    listenersOf(event).forEach((fn) => run('listener', () => fn(data)))
+    oldNamesOf(event).forEach((oldName) => {
+        const { toOld } = findAlias(oldName)
+        listenersOf(oldName).forEach((fn) =>
+            run(`"${oldName}" listener`, () => fn(convert(toOld, data)))
+        )
+    })
+    listenersOf('*').forEach((fn) => run('wildcard listener', () => fn(event, data)))
+}
 
 var mmgisAPI_ = {
     // Internal event bus access for core modules
@@ -931,16 +982,18 @@ var mmgisAPI = {
     // ============ EVENT BUS API ============
 
     /**
-     * Subscribe to an event
-     * @param {string} event - Event name (e.g., 'layer:toggle', 'time:changed', 'tool:change')
+     * Subscribe to an event. A listener using an event's earlier name goes on
+     * receiving the payload that name had.
+     * @param {string} event - Event name (e.g., 'time:changed', 'layers:orderChanged')
      * @param {function} callback - Handler function that receives event data
      * @returns {function} - Unsubscribe function to remove the listener
      * @example
-     * const unsubscribe = mmgisAPI.on('layer:toggle', (data) => console.log(data));
+     * const unsubscribe = mmgisAPI.on('time:changed', (data) => console.log(data));
      * // Later: unsubscribe();
      */
     on: (event, callback) => {
-        if (process.env.NODE_ENV !== 'production') checkBus('on', event)
+        const alias = resolveOldName(event)
+        if (process.env.NODE_ENV !== 'production') checkBus('on', alias?.to ?? event)
         events.on(event, callback)
         return () => events.off(event, callback)
     },
@@ -950,36 +1003,35 @@ var mmgisAPI = {
      * @param {string} event - Event name
      * @param {function} callback - Handler function to remove
      * @example
-     * mmgisAPI.off('layer:toggle', myHandler);
+     * mmgisAPI.off('time:changed', myHandler);
      */
     off: events.off,
 
     /**
      * Emit an event to all subscribers. A handler that throws is reported and
-     * skipped, so one bad listener cannot abort the emit.
+     * skipped, so one bad listener cannot abort the emit. Emitting the name of
+     * a command also calls its provider, whose answer is dropped: that is how a
+     * button configured in a mission triggers one.
      * @param {string} event - Event name
      * @param {*} data - Event data to pass to subscribers
      * @example
-     * mmgisAPI.emit('layer:toggle', { layerName: 'Terrain', visible: true });
+     * mmgisAPI.emit('custom:reportReady', { id: 'a' });
      */
     emit: (event, data) => {
-        if (process.env.NODE_ENV !== 'production') checkBus('emit', event, data)
-        const run = (fn, args, label) => {
+        const alias = resolveOldName(event)
+        let name = event
+        let payload = data
+        if (alias) {
+            name = alias.to
             try {
-                fn(...args)
+                payload = convert(alias.toNew, data)
             } catch (err) {
-                console.error(`[mmgisAPI] ${label} for "${event}" threw:`, err)
+                console.error(`[mmgisAPI] payload of "${event}" could not be read:`, err)
+                return
             }
         }
-        // Dispatching from events.all — mitt's published subscriber map —
-        // rather than through events.emit, so each listener can be isolated.
-        // It restates two of mitt's rules: specific listeners before
-        // wildcards, and wildcards called with (type, data). A mitt upgrade is
-        // a place to re-check both.
-        //
-        // Copy before iterating: a handler may subscribe or unsubscribe mid-emit.
-        ;[...(events.all.get(event) || [])].forEach((fn) => run(fn, [data], 'listener'))
-        ;[...(events.all.get('*') || [])].forEach((fn) => run(fn, [event, data], 'wildcard listener'))
+        if (process.env.NODE_ENV !== 'production') checkBus('emit', name, payload)
+        deliver(name, payload)
     },
 
     // ============ REQUEST/RESPONSE API ============
