@@ -2,11 +2,14 @@ import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
 
 import { none } from '../../../src/essence/mmgisAPI/contract/define'
-import { describeSchema } from '../../../src/essence/mmgisAPI/contract/describe'
+import { describeSchema, describeShape } from '../../../src/essence/mmgisAPI/contract/describe'
 import {
     CommandResult,
     DateTime,
+    EpochMs,
+    FeatureSelection,
     LayerId,
+    LayerTreeNode,
     PanelInfo,
     TYPES,
 } from '../../../src/essence/mmgisAPI/contract/types'
@@ -31,8 +34,22 @@ describe('describeSchema', () => {
         [z.array(LayerId), 'LayerId[]'],
         [LayerId.optional(), 'LayerId (optional)'],
         [z.enum(['a', 'b']), "'a' | 'b'"],
+        [z.string().nullable(), 'string | null'],
+        [z.array(z.union([z.string(), z.number()])), '(string | number)[]'],
+        [z.object({ at: EpochMs.optional() }), '{ at?: EpochMs }'],
         [z.record(z.string(), z.number()), 'Record<string, number>'],
     ])('describes %#', (schema, text) => expect(describeSchema(schema)).toBe(text))
+
+    test('describes the shape behind a type name', () => {
+        expect(describeShape(LayerId)).toBe('string')
+        expect(describeShape(FeatureSelection)).toBe(
+            '{ feature: Feature, layerId?: LayerId | null, latlng?: LatLng | null }'
+        )
+        expect(describeShape(EpochMs)).toBe('number')
+        expect(describeShape(LayerTreeNode)).toBe(
+            "{ kind: 'group', id: LayerId, children: LayerTreeNode[] } | { kind: 'layer', id: LayerId }"
+        )
+    })
 
     test('every shared type is registered under its own name', () => {
         for (const [name, schema] of Object.entries(TYPES)) {

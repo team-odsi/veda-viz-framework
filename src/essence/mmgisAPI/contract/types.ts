@@ -142,7 +142,7 @@ export const EpochMs = z
     .custom<number>((value) => typeof value === 'number' && !Number.isNaN(value), {
         message: 'expected epoch milliseconds',
     })
-    .meta({ id: 'EpochMs' })
+    .meta({ id: 'EpochMs', type: 'number' })
 
 /** A point as an object, or as `[lat, lng]` with an optional altitude. */
 export const LatLngLike = z
