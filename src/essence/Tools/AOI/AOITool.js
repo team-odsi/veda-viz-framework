@@ -15,7 +15,7 @@
  *     - getCurrentSelection -> { feature, source } | null
  *
  *   Listens to:
- *     - tool:change                       (core)
+ *     - tool:changed                      (core)
  *     - map:drawstart / drawvertex /
  *       drawcomplete / drawcancel         (engine bus)
  *     - map:featureClick                  (inspect-mode boundary clicks and clicks on the

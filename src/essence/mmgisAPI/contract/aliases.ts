@@ -7,6 +7,8 @@
 export type Alias = {
     /** The channel's current name. */
     to: string
+    /** Set when that is a command, which can be requested but not listened to. */
+    isCommand?: true
     /** Turns a payload sent under the old name into the current one. */
     toNew?: (payload: any) => unknown
     /** Turns a current payload into what listeners of the old name expect. */
@@ -32,10 +34,10 @@ export const ALIASES: Record<string, Alias> = {
     },
     'layer:listedChange': { to: 'layers:listedSetChanged' },
     'layer:opacityChange': { to: 'layers:opacityChanged', ...layerIdRenamed },
-    'layer:refreshStatusChange': { to: 'plugin:layermanager:refresh' },
+    'layer:refreshStatusChange': { to: 'plugin:layermanager:refresh', isCommand: true },
     'layer:runChange': { to: 'layers:runChanged', ...layerIdRenamed },
     'layer:viewportLoaded': { to: 'layers:viewportLoaded', ...layerIdRenamed },
-    'time:changeRequested': { to: 'time:setWindow' },
+    'time:changeRequested': { to: 'time:setWindow', isCommand: true },
     'tool:change': {
         to: 'tool:changed',
         toNew: ({ activeToolName }) => ({ toolName: activeToolName }),

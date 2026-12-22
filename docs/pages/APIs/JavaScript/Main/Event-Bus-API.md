@@ -984,7 +984,7 @@ Channel names follow these rules:
 - An event says what happened, in the past tense: `layers:orderChanged`. Pointer, camera and drawing events on the map keep the names map libraries use, such as `map:click` and `map:moveend`.
 - A command is a verb, or `get…` for a read: `layers:setOrder`, `layers:getOrder`.
 - Collections are plural (`layers:`, `panels:`, `plugins:`) and single things singular (`map:`, `time:`).
-- Payloads are objects holding plain data. A layer is identified by `layerId`, its UUID. Commands also accept a layer's display name.
+- Payloads are objects holding plain data. A layer is identified by `layerId`, its UUID. A command about one layer needs it, and also accepts `layerUUID` as the field name and a layer's display name as the value.
 - Only the owner of a name emits or provides it. To change something you do not own, send a command.
 
 The first part of a name says who owns it:

@@ -8,11 +8,24 @@ const pluginChannels = readPluginConfigs().flatMap(({ config: { id, events, comm
     Object.keys({ ...events, ...commands }).map((name) => `plugin:${id}:${name}`)
 )
 const declared = new Set([...Object.keys(CHANNELS), ...pluginChannels])
+const commands = new Set([
+    ...Object.keys(CHANNELS).filter((name) => CHANNELS[name].kind === 'command'),
+    ...readPluginConfigs().flatMap(({ config }) =>
+        Object.keys(config.commands ?? {}).map((name) => `plugin:${config.id}:${name}`)
+    ),
+])
 
 describe('old names', () => {
     test('each leads to a declared channel', () => {
         const targets = Object.values(ALIASES).map(({ to }) => to)
         expect(targets.filter((name) => !declared.has(name))).toEqual([])
+    })
+
+    test('those that lead to a command say so', () => {
+        const wrong = Object.keys(ALIASES).filter(
+            (name) => Boolean(ALIASES[name].isCommand) !== commands.has(ALIASES[name].to)
+        )
+        expect(wrong).toEqual([])
     })
 
     test('none is still declared as a channel of its own', () => {

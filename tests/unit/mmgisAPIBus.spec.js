@@ -192,6 +192,14 @@ describe('old names', () => {
         ])
     })
 
+    test('says when the current name is a command, which has no listeners', () => {
+        ALIASES[oldName] = { to: newName, isCommand: true }
+        listen(oldName, () => {})
+        expect(warn.mock.calls).toEqual([
+            [`[mmgisAPI] "${oldName}" is now "${newName}", a command: request it, listeners do not hear it`],
+        ])
+    })
+
     test('a payload that cannot be converted is logged, not thrown', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {})
         const current = collect(newName)
