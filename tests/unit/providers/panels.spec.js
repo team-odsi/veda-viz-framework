@@ -2,6 +2,7 @@ import { test, expect, beforeEach, afterEach, vi } from 'vitest'
 vi.mock('../../../src/essence/Basics/Viewer_/Viewer_', () => ({ default: {} }))
 
 import { mmgisAPI, mmgisAPI_ } from '../../../src/essence/mmgisAPI/mmgisAPI'
+import { withoutBusCheck } from '../contract/strictBusCheck'
 import PanelManager_ from '../../../src/essence/Basics/PanelManager_/PanelManager_.ts'
 import { PANEL_STATE } from '../../../src/essence/Basics/PanelManager_/types/layout.ts'
 
@@ -63,7 +64,7 @@ test('show restores the last visible state', async () => {
         .toEqual({ ok: true, state: 'expanded', changed: true })
 })
 
-test('a malformed payload is a bad-request', async () => {
+test('a malformed payload is a bad-request', withoutBusCheck(async () => {
     expect(await mmgisAPI.request('panels:hide')).toEqual({ ok: false, reason: 'bad-request' })
     expect(await mmgisAPI.request('panels:hide', {})).toEqual({ ok: false, reason: 'bad-request' })
     expect(await mmgisAPI.request('panels:hide', { panelId: 42 }))
@@ -72,7 +73,7 @@ test('a malformed payload is a bad-request', async () => {
         .toEqual({ ok: false, reason: 'bad-request' })
     expect(console.warn).not.toHaveBeenCalled()
     expect(console.error).not.toHaveBeenCalled()
-})
+}))
 
 test('setState with a well-formed but unrecognised state is a bad-request', async () => {
     // 'state-not-allowed' is reserved for a real state this panel forbids; a

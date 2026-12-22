@@ -7,6 +7,7 @@ import { test, expect, vi, beforeEach, afterEach } from 'vitest'
 vi.mock('../../src/essence/Basics/Viewer_/Viewer_', () => ({ default: {} }))
 
 import { mmgisAPI, mmgisAPI_ } from '../../src/essence/mmgisAPI/mmgisAPI'
+import { withoutBusCheck } from './contract/strictBusCheck'
 
 // Issue #143 review follow-up - the share capabilities are exposed on the
 // request/provide bus (the plugin-facing channel) as well as as direct
@@ -83,7 +84,7 @@ test.describe('share capabilities on the request/provide bus', () => {
         expect(mmgisAPI_.copyText).toHaveBeenCalledWith('hello')
     })
 
-    test('app:copyText refuses non-string payloads without touching the clipboard', async () => {
+    test('app:copyText refuses non-string payloads without touching the clipboard', withoutBusCheck(async () => {
         // Bus payloads arrive from arbitrary plugins; a missing or object
         // payload must resolve false, not copy a coerced 'undefined'.
         mmgisAPI_.copyText = vi.fn(() => Promise.resolve(true))
@@ -92,7 +93,7 @@ test.describe('share capabilities on the request/provide bus', () => {
             false
         )
         expect(mmgisAPI_.copyText).not.toHaveBeenCalled()
-    })
+    }))
 
     test('pre-load behavior matches the direct method (null link)', async () => {
         // Before the mission finalizes, writeCoordinateURL returns null on

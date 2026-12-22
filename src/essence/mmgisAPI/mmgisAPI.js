@@ -7,12 +7,22 @@ import Login from '../Ancillary/Login/Login'
 import LegendTool from '../Tools/Legend/LegendTool.js'
 import mitt from 'mitt'
 import { registerCoreProviders } from './providers'
+import { awaitBusCheck, checkBus } from './contract/hook'
 
 import $ from 'jquery'
 
 let L = window.L
 
 // ============ EVENT BUS INFRASTRUCTURE ============
+// Development builds compare bus traffic with the declared channels. The
+// checker loads on the side, and the calls made meanwhile are kept for it.
+if (process.env.NODE_ENV === 'development') {
+    awaitBusCheck()
+    import('./contract/dev').catch((err) =>
+        console.warn('[mmgisAPI] Bus checks are off:', err)
+    )
+}
+
 // Using mitt for pub/sub events (200 bytes, battle-tested)
 const events = mitt()
 
@@ -930,6 +940,7 @@ var mmgisAPI = {
      * // Later: unsubscribe();
      */
     on: (event, callback) => {
+        if (process.env.NODE_ENV !== 'production') checkBus('on', event)
         events.on(event, callback)
         return () => events.off(event, callback)
     },
@@ -952,6 +963,7 @@ var mmgisAPI = {
      * mmgisAPI.emit('layer:toggle', { layerName: 'Terrain', visible: true });
      */
     emit: (event, data) => {
+        if (process.env.NODE_ENV !== 'production') checkBus('emit', event, data)
         const run = (fn, args, label) => {
             try {
                 fn(...args)
@@ -982,6 +994,7 @@ var mmgisAPI = {
      * // Later: cleanup();
      */
     provide(name, handler) {
+        if (process.env.NODE_ENV !== 'production') checkBus('provide', name)
         if (handlers.has(name)) {
             console.warn(`[mmgisAPI] Handler "${name}" is being replaced`)
         }
@@ -1000,11 +1013,14 @@ var mmgisAPI = {
      * const layers = await mmgisAPI.request('layers:getVisible');
      */
     async request(name, data) {
+        if (process.env.NODE_ENV !== 'production') checkBus('request', name, data)
         const handler = handlers.get(name)
         if (!handler) {
             throw new Error(`[mmgisAPI] No handler for: "${name}"`)
         }
-        return await handler(data)
+        const answer = await handler(data)
+        if (process.env.NODE_ENV !== 'production') checkBus('answer', name, answer)
+        return answer
     },
 
     /**
