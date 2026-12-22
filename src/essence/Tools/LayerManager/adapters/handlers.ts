@@ -63,10 +63,7 @@ export const selectRun = async (layerId: string, run: string): Promise<boolean> 
 }
 
 export const setOpacity = async (layerId: string, opacity: number): Promise<void> => {
-    const success = await mmgisRequest<boolean>('layers:setOpacity', { layerUUID: layerId, opacity })
-    if (success) {
-        mmgisEmit('layer:opacityChange', { layerName: layerId, opacity })
-    }
+    await mmgisRequest<boolean>('layers:setOpacity', { layerUUID: layerId, opacity })
 }
 
 /**
@@ -89,12 +86,9 @@ export const toggleGroupVisibility = async (groupId: string, refresh: Refresh): 
     }
 }
 
-/** Sets one opacity on every layer in a group, announcing each layer set. */
+/** Sets one opacity on every layer in a group. Core announces each change. */
 export const setGroupOpacity = async (groupId: string, opacity: number): Promise<void> => {
-    const changed = await mmgisSetLayerGroupOpacity(groupId, opacity)
-    for (const layerName of changed ?? []) {
-        mmgisEmit('layer:opacityChange', { layerName, opacity })
-    }
+    await mmgisSetLayerGroupOpacity(groupId, opacity)
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 
+import { ALIASES } from '../../../src/essence/mmgisAPI/contract/aliases'
 import type { ChannelDef } from '../../../src/essence/mmgisAPI/contract/define'
 import { describeSchema, describeShape } from '../../../src/essence/mmgisAPI/contract/describe'
 import { TYPES } from '../../../src/essence/mmgisAPI/contract/types'
@@ -169,8 +170,18 @@ export const replaceBlocks = (text: string, render: (id: string) => string): str
 }
 
 /** Renders the block with a marker's id: `types`, or `<domain>:<kind>`. */
+/** The earlier names of channels, and what each is called now. */
+export const renderOldNames = (aliases: Record<string, { to: string }>): string =>
+    table(
+        ['Old name', 'Current name'],
+        Object.keys(aliases)
+            .sort(compare)
+            .map((old) => [`\`${old}\``, `\`${aliases[old].to}\``])
+    )
+
 export const renderBlock = (id: string, data: BusData): string => {
     if (id === 'types') return renderTypes(TYPES)
+    if (id === 'old-names') return renderOldNames(ALIASES)
     const [, domain, kind] = id.match(/^(.+):(event|command)$/) ?? []
     if (!domain) throw new Error(`Unknown block "${id}"`)
     return renderTable(domain, kind as Kind, data)
@@ -179,7 +190,7 @@ export const renderBlock = (id: string, data: BusData): string => {
 /** The ids of the blocks that together show every channel and type once. */
 export const blockIds = (data: BusData): string[] => {
     const ids = rowsOf(data).map(({ name, kind }) => `${domainOf(name)}:${kind}`)
-    return [...new Set([...ids, 'types'])].sort()
+    return [...new Set([...ids, 'types', 'old-names'])].sort()
 }
 
 const CONNECTIONS_INTRO = `---

@@ -257,3 +257,61 @@ describe('initial opacity from the url', () => {
         expect(L_.layers.opacity.Vec).toBe(0.5)
     })
 })
+
+describe('announcing an opacity change', () => {
+    let announced
+    let providers
+
+    beforeEach(() => {
+        resetRegistry()
+        providers = {}
+        announced = []
+        window.mmgisAPI = {
+            provide: (name, fn) => {
+                providers[name] = fn
+                return () => {}
+            },
+            emit: (event, payload) => announced.push([event, payload]),
+        }
+        L_.fina(null, { engine: { setLayerOpacity: () => {} } }, null, null, null, {})
+        const layers = [{ name: 'a', type: 'tile' }, { name: 'b', type: 'tile' }]
+        const group = { name: 'g', type: 'header', sublayers: layers }
+        L_.configData = { layers: [group] }
+        L_.layers.data = { g: group, a: layers[0], b: layers[1] }
+        L_.layers.opacity = { a: 1, b: 0.4 }
+        announced = []
+    })
+
+    const change = (layerId, opacity) => ['layers:opacityChanged', { layerId, opacity }]
+
+    test('a request announces the change once', () => {
+        expect(providers['layers:setOpacity']({ layerUUID: 'a', opacity: 0.5 })).toBe(true)
+        expect(announced).toEqual([change('a', 0.5)])
+    })
+
+    test('a group request announces each layer that changed', () => {
+        providers['layers:setGroupOpacity']({ groupId: 'g', opacity: 0.4 })
+        expect(announced).toEqual([change('a', 0.4)])
+        providers['layers:setGroupOpacity']({ groupId: 'g', opacity: 0.6 })
+        expect(announced.slice(1)).toEqual([change('a', 0.6), change('b', 0.6)])
+    })
+
+    test('core setting it announces it, with a slider value read as a number', () => {
+        L_.setLayerOpacity('a', '0.25')
+        expect(announced).toEqual([change('a', 0.25)])
+    })
+
+    test('setting the opacity a layer already has says nothing', () => {
+        L_.setLayerOpacity('b', '0.4')
+        L_.layers.opacity = { a: '1' }
+        L_.setLayerOpacity('a', 1)
+        delete L_.layers.opacity.a
+        L_.setLayerOpacity('a', 1)
+        expect(announced).toEqual([])
+    })
+
+    test('an opacity that is not a number is not announced', () => {
+        L_.setLayerOpacity('a', undefined)
+        expect(announced).toEqual([])
+    })
+})

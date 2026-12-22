@@ -310,7 +310,6 @@ const MyPluginTool = {
 | `layer:cogColormapChange` | `{ layerName: LayerId, colormap: string }` | A layer's colormap was changed in the Layer Manager panel |
 | `layer:cogRescaleChange` | `{ layerName: LayerId, min: number, max: number }` | A layer's color range was changed in the Layer Manager panel |
 | `layer:listedChange` | `{ listed: Record<string, boolean> }` | The layers shown in layer lists changed. `listed` holds `false` for each hidden layer; one that is absent is shown |
-| `layer:opacityChange` | `{ layerName: LayerId, opacity: number }` | A layer's opacity was changed in the Layer Manager panel |
 | `layer:refreshStatusChange` | none | Asks panels that list layers to read them again |
 | `layer:runChange` | `{ layerName: LayerId, run: string, start?: DateTime \| null, end?: DateTime \| null }` | A layer was pinned to another model run, whose data covers `start` to `end` |
 | `layer:viewportLoaded` | `{ layerName: LayerId }` | deck.gl only. Fired when every tile a vector tile layer draws for the view has loaded, each time that set of tiles changes. Until then the map may draw coarser parent tiles in their place, whose positions are less precise |
@@ -326,6 +325,7 @@ const MyPluginTool = {
 | `layers:dataCoverageChanged` | `{ layerName: LayerId, outOfDataRange: boolean, kind: 'continuous' \| 'sparse' \| null, spans: { start: EpochMs, end: EpochMs, at?: EpochMs, unit?: 'year' \| 'month' \| 'day' \| 'hour' }[] \| null, requestedWindow: { start: EpochMs, end: EpochMs } \| null, periodic: boolean }` | Whether a layer has data at the current time changed, or its data coverage did |
 | `layers:listChanged` | none | A layer was added, removed or changed while the mission was running |
 | `layers:loadStatusChanged` | `{ layerName: LayerId, status: string, message: string \| null }` | A layer loaded for the first time, or failed before ever loading |
+| `layers:opacityChanged` | `{ layerId: LayerId, opacity: number }` | A layer's opacity changed, whatever changed it |
 | `layers:orderChanged` | `{ order: LayerId[] }` | Fired after the draw order changes: a reorder, or a layer added or removed. `order` lists layer UUIDs top first |
 
 <!-- /bus -->
@@ -1217,3 +1217,17 @@ const zoom = await window.mmgisAPI.request('map:getZoom')
 ## Backward Compatibility
 
 The legacy patterns (`L_.subscribe*`, `document.addEventListener`, `Map_.map.*`) continue to work alongside the new Event Bus API. Both systems emit events in parallel during the transition period.
+
+### Old Names
+
+These names still work. A listener under an old name receives the payload that name had, and emitting one reaches listeners of the current name. The browser console says so once for each old name in use.
+
+An old name for a command, a name in the second column that asks for something, can only be emitted. Listening to it hears nothing.
+
+<!-- bus:old-names -->
+
+| Old name | Current name |
+|----------|--------------|
+| `layer:opacityChange` | `layers:opacityChanged` |
+
+<!-- /bus -->

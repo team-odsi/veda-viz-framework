@@ -102,13 +102,13 @@ test.describe('handlers', () => {
         expect(requests.some((r) => r.name === 'layers:toggle')).toBe(false)
     })
 
-    test('setOpacity issues layers:setOpacity and emits opacityChange', async () => {
-        const { emitCalls } = setupMock({ 'layers:setOpacity': true })
+    test('setOpacity asks core and leaves announcing it to core', async () => {
+        const { requests, emitCalls } = setupMock({ 'layers:setOpacity': true })
         await setOpacity('layerA', 0.5)
-        expect(emitCalls).toContainEqual({
-            event: 'layer:opacityChange',
-            payload: { layerName: 'layerA', opacity: 0.5 },
-        })
+        expect(requests).toEqual([
+            { name: 'layers:setOpacity', params: { layerUUID: 'layerA', opacity: 0.5 } },
+        ])
+        expect(emitCalls).toEqual([])
     })
 
     test('setColormap hands the ramp to core, then announces and refreshes', async () => {
@@ -566,23 +566,13 @@ test.describe('group actions', () => {
         expect(refresh).toHaveBeenCalledTimes(1)
     })
 
-    test('setGroupOpacity announces each layer core set', async () => {
+    test('setGroupOpacity asks core and leaves announcing it to core', async () => {
         const emitCalls = []
         const { requests } = setupMock({ 'layers:setGroupOpacity': ['a', 'b'] }, emitCalls)
         await setGroupOpacity('g', 0.3)
         expect(requests).toEqual([
             { name: 'layers:setGroupOpacity', params: { groupId: 'g', opacity: 0.3 } },
         ])
-        expect(emitCalls.map((c) => c.payload)).toEqual([
-            { layerName: 'a', opacity: 0.3 },
-            { layerName: 'b', opacity: 0.3 },
-        ])
-    })
-
-    test('setGroupOpacity announces nothing when core refuses', async () => {
-        const emitCalls = []
-        setupMock({ 'layers:setGroupOpacity': () => null }, emitCalls)
-        await setGroupOpacity('g', 2)
         expect(emitCalls).toEqual([])
     })
 })

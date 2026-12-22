@@ -58,7 +58,9 @@ beforeEach(() => {
     vi.spyOn(L_, 'toggleLayer').mockImplementation(async (layer) => {
         L_.layers.on[layer.name] = !L_.layers.on[layer.name]
     })
-    vi.spyOn(L_, 'setLayerOpacity').mockImplementation(() => {})
+    vi.spyOn(L_, 'setLayerOpacity').mockImplementation((id, opacity) => {
+        L_.layers.opacity[id] = opacity
+    })
 })
 
 describe('layers:toggleGroup', () => {

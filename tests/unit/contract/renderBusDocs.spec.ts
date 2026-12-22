@@ -7,6 +7,7 @@ import {
     blockIds,
     findBlocks,
     renderBlock,
+    renderOldNames,
     renderConnections,
     renderTable,
     renderTypes,
@@ -225,12 +226,21 @@ describe('blocks', () => {
         expect(() => renderBlock('demo:state', data)).toThrow('demo:state')
     })
 
+    test('lists old names with what they are called now', () => {
+        const aliases = { 'b:old': { to: 'b:current' }, 'a:old': { to: 'a:current' } }
+        expect(renderOldNames(aliases).split('\n').slice(2)).toEqual([
+            '| `a:old` | `a:current` |',
+            '| `b:old` | `b:current` |',
+        ])
+    })
+
     test('lists the blocks that together show every channel once', () => {
         expect(blockIds(data)).toEqual([
             'comparison:event',
             'demo:command',
             'demo:event',
             'map:event',
+            'old-names',
             'plugin:my-chart:command',
             'plugin:my-chart:event',
             'plugin:old:command',

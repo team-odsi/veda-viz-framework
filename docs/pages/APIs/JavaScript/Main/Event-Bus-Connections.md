@@ -25,7 +25,6 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `layer:cogColormapChange` | LayerManager | none |
 | `layer:cogRescaleChange` | LayerManager | none |
 | `layer:listedChange` | core | LayerManager |
-| `layer:opacityChange` | LayerManager | LayerManager |
 | `layer:refreshStatusChange` | LayerManager | Comparison, LayerManager |
 | `layer:runChange` | core | LayerManager |
 | `layer:viewportLoaded` | core | FeaturePopup |
@@ -55,6 +54,7 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `layers:isVisible` | core | none |
 | `layers:listChanged` | core | FeaturePopup, LayerFilter, LayerManager |
 | `layers:loadStatusChanged` | core | AddTempLayer |
+| `layers:opacityChanged` | core | LayerManager |
 | `layers:orderChanged` | core | LayerManager, Timeline |
 | `layers:refresh` | core | none |
 | `layers:removeLayer` | core | none |

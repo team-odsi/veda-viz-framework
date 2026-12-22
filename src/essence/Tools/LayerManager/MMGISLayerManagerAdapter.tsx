@@ -276,7 +276,7 @@ export function MMGISLayerManagerAdapter() {
 
     useMMGISEvent('layer:visibilityChange', refreshOnce)
     useMMGISEvent('layer:refreshStatusChange', refresh)
-    useMMGISEvent('layer:opacityChange', refreshOnce)
+    useMMGISEvent('layers:opacityChanged', refreshOnce)
     useMMGISEvent('layer:listedChange', refresh)
     useMMGISEvent('layers:configChanged', refresh)
     useMMGISEvent('layer:runChange', refresh)

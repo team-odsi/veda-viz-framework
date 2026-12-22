@@ -25,9 +25,9 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         local: true,
         payload: z.strictObject({ layerName: LayerId, visible: z.boolean(), layer: z.unknown().optional() }),
     }),
-    'layer:opacityChange': event({
-        doc: "A layer's opacity was changed in the Layer Manager panel",
-        payload: z.strictObject({ layerName: LayerId, opacity: z.number() }),
+    'layers:opacityChanged': event({
+        doc: "A layer's opacity changed, whatever changed it",
+        payload: z.strictObject({ layerId: LayerId, opacity: z.number() }),
     }),
     'layer:cogColormapChange': event({
         doc: "A layer's colormap was changed in the Layer Manager panel",

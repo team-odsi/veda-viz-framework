@@ -731,7 +731,6 @@ const L_ = {
                 window.mmgisAPI.provide('layers:setOpacity', ({ layerUUID, opacity }) => {
                     const uuid = L_.asLayerUUID(layerUUID)
                     if (L_.layers.data[uuid]) {
-                        L_.layers.opacity[uuid] = opacity
                         L_.setLayerOpacity(uuid, opacity)
                         return true
                     }
@@ -2823,7 +2822,15 @@ const L_ = {
         // itself from it). If an attachment below throws, a write down here
         // would be skipped along with the marker pass and the layer would come
         // back at the wrong opacity.
+        const previousOpacity = parseFloat(L_.layers.opacity[name] ?? 1)
         L_.layers.opacity[name] = newOpacity
+        // Building or refreshing a layer sets the opacity it already has.
+        if (Number.isFinite(newOpacity) && newOpacity !== previousOpacity) {
+            window.mmgisAPI?.emit?.('layers:opacityChanged', {
+                layerId: name,
+                opacity: newOpacity,
+            })
+        }
 
         // An MMGIS layer is a compound — main layer plus attachment
         // decorations. The caller iterates the parts and asks the engine once
@@ -4584,10 +4591,7 @@ const L_ = {
         if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) return null
         const ids = L_.getGroupLayerIds(groupId)
         if (ids == null) return null
-        ids.forEach((id) => {
-            L_.layers.opacity[id] = opacity
-            L_.setLayerOpacity(id, opacity)
-        })
+        ids.forEach((id) => L_.setLayerOpacity(id, opacity))
         return ids
     },
     expandLayersToArray: function (layer) {
