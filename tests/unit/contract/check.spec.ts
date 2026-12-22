@@ -94,11 +94,11 @@ describe('names', () => {
 })
 
 describe('kinds', () => {
-    test('emitting a command is reported', () => {
+    test('emitting a command is allowed, and its payload is checked', () => {
         check('emit', 'demo:command', { id: 'a' })
-        expect(messages()).toEqual([
-            '[mmgisAPI] emit "demo:command": is a command, so it must be requested',
-        ])
+        expect(messages()).toEqual([])
+        check('emit', 'demo:command', { id: 5 })
+        expect(messages()[0]).toContain('emit "demo:command": id:')
     })
 
     test('requesting an event is reported', () => {
