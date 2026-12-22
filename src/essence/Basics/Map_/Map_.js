@@ -47,6 +47,7 @@ import {
     LeafletAdapter,
     DeckGLAdapter,
 } from '../MapEngines/index'
+import { plainPicks } from './mapEventPayloads'
 import { basemapGroupsConfig, resolveInitialBasemap } from './basemapStyles'
 import {
     basemapGroupLayerIds,
@@ -941,8 +942,7 @@ let Map_ = {
 //Takes an array of layer objects and makes them map layers
 /**
  * The features drawn within `radius` pixels of a map coordinate, as plain
- * GeoJSON. Coordinates are read out explicitly: a vector tile pick keeps them
- * behind a getter, which a JSON round-trip of the geometry would drop.
+ * GeoJSON.
  */
 function queryRenderedFeaturesAt(engine, latlng, radius, layers) {
     if (!engine || !Number.isFinite(latlng?.lat) || !Number.isFinite(latlng?.lng)) {
@@ -950,25 +950,11 @@ function queryRenderedFeaturesAt(engine, latlng, radius, layers) {
     }
     const point = engine.latLngToContainerPoint(latlng)
     if (!point) return []
-    return engine
-        .queryRenderedFeatures(point, {
-            radius,
-            layers: Array.isArray(layers) ? layers : undefined,
-        })
-        .map(({ feature, layerId }) => ({
-            layerId,
-            feature: JSON.parse(
-                JSON.stringify({
-                    type: 'Feature',
-                    id: feature.id,
-                    properties: feature.properties || {},
-                    geometry: feature.geometry && {
-                        type: feature.geometry.type,
-                        coordinates: feature.geometry.coordinates,
-                    },
-                })
-            ),
-        }))
+    const picks = engine.queryRenderedFeatures(point, {
+        radius,
+        layers: Array.isArray(layers) ? layers : undefined,
+    })
+    return plainPicks(picks)
 }
 
 /**
