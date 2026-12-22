@@ -398,6 +398,6 @@ export const MAP_CHANNELS: Record<string, ChannelDef> = {
     'globe:getZoom': command({
         doc: 'Get globe zoom level',
         params: none,
-        result: z.number().nullable(),
+        result: z.number().nullish(),
     }),
 }
