@@ -18,8 +18,8 @@ from them.
 Plugins will also declare **inputs and outputs**. A mission's configuration connects one plugin's
 output to another's input, so neither plugin names the other.
 
-The declarations, the checks and the generated docs are being added together with this ADR. State
-channels, inputs and outputs, connections and iframe support are **not built yet**. See
+The declarations, the checks and the generated docs exist. State channels, inputs and outputs,
+connections and iframe support are **not built yet**. See
 [What exists and what does not](#what-exists-and-what-does-not).
 
 ---
@@ -201,9 +201,9 @@ whether an input is connected, covers the flows we have.
 
 | Part | State |
 |------|-------|
-| Declarations for core channels, and for plugin events and commands | Being added with this ADR |
-| Checks in development and tests | Being added with this ADR |
-| Generated channel tables and connection page | Being added with this ADR |
+| Declarations for core channels, and for plugin events and commands | Built |
+| Checks in development and tests | Built |
+| Generated channel tables and connection page | Built |
 | Consistent names and payloads, with the old names still accepted | Not built |
 | Core refusing a name used by someone other than its owner | Not built |
 | State channels, including `time:window` | Not built |
