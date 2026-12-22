@@ -167,25 +167,10 @@ let ToolController_ = {
                                     ).removeClass('active')
                                 }
 
-                                // Dispatch `toggleSeparatedTool` event
-                                let _event = new CustomEvent(
-                                    'toggleSeparatedTool',
-                                    {
-                                        detail: {
-                                            toggledToolName:
-                                                ToolController_.tools[i].js,
-                                            visible: tM.made,
-                                        },
-                                    }
+                                ToolController_.announceSeparatedTool(
+                                    ToolController_.tools[i].js,
+                                    tM.made
                                 )
-                                document.dispatchEvent(_event)
-                                // Dual-emit to mmgisAPI Event Bus
-                                if (window.mmgisAPI) {
-                                    window.mmgisAPI.emit('tool:toggleSeparated', {
-                                        toggledToolName: ToolController_.tools[i].js,
-                                        visible: tM.made,
-                                    })
-                                }
                             }
                         }
                     })(i)
@@ -274,22 +259,7 @@ let ToolController_ = {
                                     i
                                 )
 
-                                // Dispatch `toolChange` event
-                                let _event = new CustomEvent('toolChange', {
-                                    detail: {
-                                        activeTool: ToolController_.activeTool,
-                                        activeToolName:
-                                            ToolController_.activeToolName,
-                                    },
-                                })
-                                document.dispatchEvent(_event)
-                                // Dual-emit to mmgisAPI Event Bus
-                                if (window.mmgisAPI) {
-                                    window.mmgisAPI.emit('tool:change', {
-                                        activeTool: ToolController_.activeTool,
-                                        activeToolName: ToolController_.activeToolName,
-                                    })
-                                }
+                                ToolController_.announceActiveTool()
                             }
                         })(i)
                     )
@@ -575,6 +545,23 @@ let ToolController_ = {
     setToolWidth: function (newWidth) {
         newWidth = newWidth || 'full'
         this.UserInterface.setToolWidth(newWidth)
+    },
+    /** Tell the page and the bus which tool is open. Only the page event carries the tool itself. */
+    announceActiveTool: function () {
+        const { activeTool, activeToolName } = this
+        document.dispatchEvent(
+            new CustomEvent('toolChange', { detail: { activeTool, activeToolName } })
+        )
+        window.mmgisAPI?.emit('tool:changed', { toolName: activeToolName ?? null })
+    },
+    /** Tell the page and the bus that a tool outside the toolbar opened or closed. */
+    announceSeparatedTool: function (toolName, visible) {
+        document.dispatchEvent(
+            new CustomEvent('toggleSeparatedTool', {
+                detail: { toggledToolName: toolName, visible },
+            })
+        )
+        window.mmgisAPI?.emit('tool:separatedToggled', { toolName, visible })
     },
     notifyActiveTool: function (type, payload) {
         if (this.activeTool != null) {

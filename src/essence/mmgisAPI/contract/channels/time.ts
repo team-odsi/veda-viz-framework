@@ -9,15 +9,17 @@ export const TIME_CHANNELS: Record<string, ChannelDef> = {
     'time:changed': event({
         doc:
             'Fired after a time change is committed, carrying the new committed ' +
-            'state. Pairs with `time:changeRequested`',
+            'state. Pairs with `time:setWindow`',
         payload: TimeWindow,
     }),
-    'time:changeRequested': event({
+    'time:setWindow': command({
         doc:
-            'Emitted by a plugin to ask core to commit a new time window. ISO 8601 ' +
-            'strings. Without a `currentTime`, `endTime` is used. Ignored while time ' +
-            'is disabled for the mission',
-        payload: TimeWindow.partial({ currentTime: true }),
+            'Set the time window, as ISO 8601 strings. It is committed, and ' +
+            '`time:changed` fired, before the call returns. Without a ' +
+            '`currentTime`, `endTime` is used. `false`, changing nothing, while ' +
+            'time is disabled for the mission',
+        params: TimeWindow.partial({ currentTime: true }),
+        result: z.boolean(),
     }),
     'time:layersReloaded': event({
         doc: 'Layers were reloaded for a new time',

@@ -315,7 +315,7 @@ var essence = {
                     document.dispatchEvent(_event)
                     // Dual-emit to mmgisAPI Event Bus
                     if (mmgisAPI) {
-                        mmgisAPI.emit('websocket:change', {
+                        mmgisAPI.emit('websocket:messageReceived', {
                             layer: typeof layerName !== 'undefined' ? layerName : null,
                             type: typeof type !== 'undefined' ? type : null,
                             data: parsed,

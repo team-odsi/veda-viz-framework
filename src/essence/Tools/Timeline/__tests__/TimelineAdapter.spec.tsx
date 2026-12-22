@@ -42,7 +42,8 @@ describe('TimelineAdapter compare hand-off', () => {
     beforeEach(async () => {
         emits = []
         ;(window as unknown as { mmgisAPI: unknown }).mmgisAPI = {
-            request: async (name: string) => {
+            request: async (name: string, params?: unknown) => {
+                if (name === 'time:setWindow') emits.push({ event: name, payload: params })
                 if (name === 'time:isEnabled') return true
                 if (name === 'time:getStart') return START
                 if (name === 'time:getEnd') return END
@@ -103,7 +104,7 @@ describe('TimelineAdapter compare hand-off', () => {
     })
 
     const timeRequests = () =>
-        emits.filter((e) => e.event === 'time:changeRequested')
+        emits.filter((e) => e.event === 'time:setWindow')
 
     // The window ends in 2024 while the clock reads 2026, as it does once the
     // load-time end has been passed.
@@ -295,7 +296,12 @@ const installSparseApi = (
     listeners: Record<string, Listener>
 ) => {
     ;(window as unknown as { mmgisAPI: unknown }).mmgisAPI = {
-        request: async (name: string) => {
+        request: async (name: string, params?: unknown) => {
+            if (name === 'time:setWindow') {
+                emits.push({ event: name, payload: params })
+                listeners['time:changed']?.(params)
+                return true
+            }
             if (name === 'time:isEnabled') return true
             if (name === 'time:getStart') return START
             if (name === 'time:getEnd') return END
@@ -312,9 +318,6 @@ const installSparseApi = (
         },
         emit: (event: string, payload?: unknown) => {
             emits.push({ event, payload })
-            if (event === 'time:changeRequested') {
-                listeners['time:changed']?.(payload)
-            }
         },
     }
 }
@@ -379,7 +382,7 @@ describe('TimelineAdapter layer navigation', () => {
             `[aria-label="Rover Images: ${name}"]`
         )
 
-    const requests = () => emits.filter((e) => e.event === 'time:changeRequested')
+    const requests = () => emits.filter((e) => e.event === 'time:setWindow')
 
     test('gives the rows of layers that carry dates their own controls', () => {
         expect(navButton('next date')).not.toBeNull()
@@ -497,7 +500,7 @@ describe('TimelineAdapter following the scrubber', () => {
     const spanOf = (win: ViewWindow) => win.end.getTime() - win.start.getTime()
     const centreOf = (win: ViewWindow) => win.start.getTime() + spanOf(win) / 2
 
-    const requests = () => emits.filter((e) => e.event === 'time:changeRequested')
+    const requests = () => emits.filter((e) => e.event === 'time:setWindow')
     const lastCurrent = () =>
         new Date(
             (requests()[requests().length - 1].payload as { currentTime: string })
@@ -731,7 +734,7 @@ describe('TimelineAdapter zoom wiring', () => {
             originalResizeObserver
     })
 
-    const requests = () => emits.filter((e) => e.event === 'time:changeRequested')
+    const requests = () => emits.filter((e) => e.event === 'time:setWindow')
 
     test('offers the zoom group in the toolbar', () => {
         expect(
@@ -803,7 +806,7 @@ describe('TimelineAdapter zoom before and at the seed', () => {
     const slider = () =>
         container.querySelector<HTMLInputElement>('.timeline-zoom-slider')
 
-    const requests = () => emits.filter((e) => e.event === 'time:changeRequested')
+    const requests = () => emits.filter((e) => e.event === 'time:setWindow')
 
     /**
      * Mounts with the given layers visible. One of core's answers can be
@@ -821,13 +824,13 @@ describe('TimelineAdapter zoom before and at the seed', () => {
         listeners = {}
         installSparseApi(emits, visible, listeners)
         const api = (window as unknown as {
-            mmgisAPI: { request: (name: string) => Promise<unknown> }
+            mmgisAPI: { request: (name: string, params?: unknown) => Promise<unknown> }
         }).mmgisAPI
         const request = api.request
-        api.request = async (name: string) => {
+        api.request = async (name: string, params?: unknown) => {
             if (name === hold) await gate
             if (name === 'tool:getVars') return { timeMode: 'MONTH' }
-            return request(name)
+            return request(name, params)
         }
 
         container = document.createElement('div')
@@ -1009,7 +1012,8 @@ describe('TimelineAdapter open-ended layer time', () => {
         ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver =
             NoopResizeObserver
         ;(window as unknown as { mmgisAPI: unknown }).mmgisAPI = {
-            request: async (name: string) => {
+            request: async (name: string, params?: unknown) => {
+                if (name === 'time:setWindow') emits.push({ event: name, payload: params })
                 if (name === 'time:isEnabled') return true
                 if (name === 'time:getStart') return START
                 if (name === 'time:getEnd') return END
@@ -1045,7 +1049,7 @@ describe('TimelineAdapter open-ended layer time', () => {
             originalResizeObserver
     })
 
-    const requests = () => emits.filter((e) => e.event === 'time:changeRequested')
+    const requests = () => emits.filter((e) => e.event === 'time:setWindow')
 
     test('the last date of a layer ending "now" is where core floored it, not the clock', () => {
         act(() => {
@@ -1093,12 +1097,12 @@ describe('TimelineAdapter time modes against the configured granularity', () => 
             NoopResizeObserver
         installSparseApi([], { basemap: true }, {})
         const api = (window as unknown as {
-            mmgisAPI: { request: (name: string) => Promise<unknown> }
+            mmgisAPI: { request: (name: string, params?: unknown) => Promise<unknown> }
         }).mmgisAPI
         const request = api.request
-        api.request = async (name: string) => {
+        api.request = async (name: string, params?: unknown) => {
             if (name === 'tool:getVars') return vars
-            return request(name)
+            return request(name, params)
         }
 
         container = document.createElement('div')
@@ -1179,13 +1183,13 @@ describe('TimelineAdapter when the tool vars never answer', () => {
 
         installSparseApi([], { basemap: true }, {})
         const api = (window as unknown as {
-            mmgisAPI: { request: (name: string) => Promise<unknown> }
+            mmgisAPI: { request: (name: string, params?: unknown) => Promise<unknown> }
         }).mmgisAPI
         const request = api.request
         // Registered, so the poll hands over at once, and then silent.
-        api.request = async (name: string) => {
+        api.request = async (name: string, params?: unknown) => {
             if (name === 'tool:getVars') return new Promise(() => {})
-            return request(name)
+            return request(name, params)
         }
     })
 

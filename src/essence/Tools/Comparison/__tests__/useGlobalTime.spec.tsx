@@ -66,7 +66,11 @@ describe('useGlobalTime', () => {
         root = null
         ;(window as any).mmgisAPI = {
             hasHandler: (name: string) => hasHandler(name),
-            request: async (name: string) => {
+            request: async (name: string, params?: unknown) => {
+                if (name === 'time:setWindow') {
+                    emitted.push({ event: name, payload: params })
+                    return true
+                }
                 requested.push(name)
                 if (name === 'time:isEnabled') return timeEnabled
                 if (releaseWindowReads) {
@@ -164,7 +168,7 @@ describe('useGlobalTime', () => {
         act(() => { seen.setCurrent(new Date('2024-03-01T06:00:00Z')) })
         expect(emitted).toEqual([
             {
-                event: 'time:changeRequested',
+                event: 'time:setWindow',
                 payload: {
                     startTime: '2024-01-01T00:00:00.000Z',
                     endTime: '2024-12-31T00:00:00.000Z',

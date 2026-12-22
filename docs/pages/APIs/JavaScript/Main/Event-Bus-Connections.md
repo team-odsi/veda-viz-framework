@@ -19,7 +19,7 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `app:getBranding` | core | Title |
 | `app:getMissionPath` | core | Card, LayerFilterThemes, MapControl, Title |
 | `app:isMobile` | core | Card, LayerManager, Timeline |
-| `feature:active` | core | none |
+| `feature:activeChanged` | core | none |
 | `globe:getMouse` | core | none |
 | `globe:getZoom` | core | none |
 | `layer:visibilityChange` | LayerManager, Layers | Comparison, LayerManager, Timeline |
@@ -155,7 +155,6 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `plugins:hide` | core | AddTempLayer, FetchTimeseries, SeriesChart, _shared |
 | `plugins:setState` | core | AOI, Chart, Comparison |
 | `plugins:show` | core | Chart, Comparison, FetchTimeseries, LayerManager, SeriesChart, _shared |
-| `time:changeRequested` | Comparison, Timeline, core | core |
 | `time:changed` | core | Comparison, LayerManager, Timeline, core |
 | `time:formatTime` | core | _shared |
 | `time:getCurrent` | core | Comparison, LayerManager, Timeline, _shared |
@@ -167,10 +166,11 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `time:isEnabled` | core | Comparison, FetchTimeseries, Timeline |
 | `time:layersReloaded` | core | core |
 | `time:set` | core | none |
-| `tool:change` | core | AOI |
+| `time:setWindow` | core | Comparison, Timeline, core |
+| `tool:changed` | core | AOI |
 | `tool:getVars` | core | Card, LayerFilter, LayerManager, SeriesChart, ShareExport, Timeline, Title, _shared |
-| `tool:toggleSeparated` | core | none |
-| `websocket:change` | core | none |
+| `tool:separatedToggled` | core | none |
+| `websocket:messageReceived` | core | none |
 
 ## Names chosen at run time
 

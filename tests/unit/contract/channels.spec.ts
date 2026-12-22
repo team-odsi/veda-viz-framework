@@ -17,7 +17,7 @@ describe('core channels accept what their handlers do', () => {
     test.each<[Op, string, unknown]>([
         ['request', 'time:set', { startTime: 7200, endTime: 0, isRelative: true, timeOffset: 3600 }],
         ['request', 'time:set', { startTime: start, endTime: end }],
-        ['emit', 'time:changeRequested', { startTime: start, endTime: end }],
+        ['request', 'time:setWindow', { startTime: start, endTime: end }],
         ['request', 'layers:getLoadStatus', null],
         ['request', 'layers:getLegend', undefined],
         ['request', 'layers:setColormap', { layerUUID: 'a', colormap: null, min: null, max: null }],

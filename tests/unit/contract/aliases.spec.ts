@@ -20,6 +20,8 @@ describe('old names', () => {
     })
 })
 
+const FEATURE = { type: 'Feature', properties: {}, geometry: null }
+
 /** What each old name carried, beside what its channel carries now. */
 const PAYLOADS: Array<[string, unknown, unknown]> = [
     [
@@ -34,6 +36,23 @@ const PAYLOADS: Array<[string, unknown, unknown]> = [
         { layerId: 'a', run: 'r', start: null, end: null },
     ],
     ['layer:viewportLoaded', { layerName: 'a' }, { layerId: 'a' }],
+    ['tool:change', { activeToolName: 'DrawTool' }, { toolName: 'DrawTool' }],
+    [
+        'tool:toggleSeparated',
+        { toggledToolName: 'LegendTool', visible: true },
+        { toolName: 'LegendTool', visible: true },
+    ],
+    [
+        'feature:active',
+        { activeFeature: { feature: FEATURE, layerName: 'a' } },
+        { feature: FEATURE, layerId: 'a' },
+    ],
+    ['feature:active', { activeFeature: null }, { feature: null, layerId: null }],
+    [
+        'websocket:change',
+        { layer: 'a', type: 't', data: { b: 1 } },
+        { layer: 'a', type: 't', data: { b: 1 } },
+    ],
 ]
 
 describe.each(PAYLOADS)('%s', (name, old, current) => {

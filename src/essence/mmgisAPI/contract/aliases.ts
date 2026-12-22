@@ -20,11 +20,33 @@ const layerIdRenamed = {
 }
 
 export const ALIASES: Record<string, Alias> = {
+    'feature:active': {
+        to: 'feature:activeChanged',
+        toNew: ({ activeFeature }) => ({
+            feature: activeFeature?.feature ?? null,
+            layerId: activeFeature?.layerName ?? null,
+        }),
+        toOld: ({ feature, layerId }) => ({
+            activeFeature: feature && { feature, layerName: layerId },
+        }),
+    },
     'layer:listedChange': { to: 'layers:listedSetChanged' },
     'layer:opacityChange': { to: 'layers:opacityChanged', ...layerIdRenamed },
     'layer:refreshStatusChange': { to: 'plugin:layermanager:refresh' },
     'layer:runChange': { to: 'layers:runChanged', ...layerIdRenamed },
     'layer:viewportLoaded': { to: 'layers:viewportLoaded', ...layerIdRenamed },
+    'time:changeRequested': { to: 'time:setWindow' },
+    'tool:change': {
+        to: 'tool:changed',
+        toNew: ({ activeToolName }) => ({ toolName: activeToolName }),
+        toOld: ({ toolName }) => ({ activeToolName: toolName }),
+    },
+    'tool:toggleSeparated': {
+        to: 'tool:separatedToggled',
+        toNew: ({ toggledToolName, visible }) => ({ toolName: toggledToolName, visible }),
+        toOld: ({ toolName, visible }) => ({ toggledToolName: toolName, visible }),
+    },
+    'websocket:change': { to: 'websocket:messageReceived' },
 }
 
 export const findAlias = (name: string): Alias | undefined =>

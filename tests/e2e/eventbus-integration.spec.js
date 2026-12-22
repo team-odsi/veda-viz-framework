@@ -290,9 +290,9 @@ test.describe('mmgisAPI Core Providers - Browser Integration', () => {
 })
 
 test.describe('mmgisAPI Events - Dual Emission Integration', () => {
-    test('can subscribe to tool:change events', async ({ page }) => {
+    test('can subscribe to tool:changed events', async ({ page }) => {
         const result = await page.evaluate(() => {
-            const unsubscribe = window.mmgisAPI.on('tool:change', () => {})
+            const unsubscribe = window.mmgisAPI.on('tool:changed', () => {})
             return { subscribed: typeof unsubscribe === 'function' }
         })
 
@@ -308,18 +308,18 @@ test.describe('mmgisAPI Events - Dual Emission Integration', () => {
         expect(result.subscribed).toBe(true)
     })
 
-    test('can subscribe to feature:active events', async ({ page }) => {
+    test('can subscribe to feature:activeChanged events', async ({ page }) => {
         const result = await page.evaluate(() => {
-            const unsubscribe = window.mmgisAPI.on('feature:active', () => {})
+            const unsubscribe = window.mmgisAPI.on('feature:activeChanged', () => {})
             return { subscribed: typeof unsubscribe === 'function' }
         })
 
         expect(result.subscribed).toBe(true)
     })
 
-    test('can subscribe to websocket:change events', async ({ page }) => {
+    test('can subscribe to websocket:messageReceived events', async ({ page }) => {
         const result = await page.evaluate(() => {
-            const unsubscribe = window.mmgisAPI.on('websocket:change', () => {})
+            const unsubscribe = window.mmgisAPI.on('websocket:messageReceived', () => {})
             return { subscribed: typeof unsubscribe === 'function' }
         })
 
