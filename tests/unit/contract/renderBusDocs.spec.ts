@@ -303,6 +303,6 @@ describe('renderConnections', () => {
 
     test('leaves the list out when every name is known', () => {
         const none = renderConnections({ ...data, uses: [], unresolved: [] })
-        expect(none).not.toContain('run time')
+        expect(none).not.toContain('## Names chosen at run time')
     })
 })

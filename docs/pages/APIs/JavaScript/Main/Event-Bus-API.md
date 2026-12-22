@@ -377,7 +377,7 @@ window.mmgisAPI.on('feature:active', ({ activeFeature }) => {
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `time:changeRequested` | `TimeWindow` | Emitted by a plugin to ask core to commit a new time window. ISO 8601 strings. Ignored while time is disabled for the mission |
+| `time:changeRequested` | `{ startTime: DateTime \| null, endTime: DateTime \| null, currentTime?: DateTime \| null }` | Emitted by a plugin to ask core to commit a new time window. ISO 8601 strings. Without a `currentTime`, `endTime` is used. Ignored while time is disabled for the mission |
 | `time:changed` | `TimeWindow` | Fired after a time change is committed, carrying the new committed state. Pairs with `time:changeRequested` |
 | `time:layersReloaded` | `{ reloadedLayers: string[] }` | Layers were reloaded for a new time |
 
@@ -485,7 +485,7 @@ has already delivered — the request can resolve after a later event lands.
 | `map:disableDrawing` | none | `true` | End the drawing session, dropping an unfinished shape |
 | `map:enableDrawing` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle' }` | `true` | Start drawing a shape |
 | `map:finishDrawing` | none | `boolean` | Finish the shape being drawn. `false` when it cannot be finished yet |
-| `map:fitBounds` | `[LatLngLike, LatLngLike] \| { southWest: LatLngLike, northEast: LatLngLike } \| { bounds: [LatLngLike, LatLngLike] \| { southWest: LatLngLike, northEast: LatLngLike }, options?: object }` | `true` | Fit map to bounds |
+| `map:fitBounds` | `[LatLngLike, LatLngLike] \| { bounds: [LatLngLike, LatLngLike] \| { southWest: LatLngLike, northEast: LatLngLike }, options?: object }` | `true` | Fit map to bounds |
 | `map:getBasemap` | none | `{ name: string } \| null` | The basemap style in use |
 | `map:getBasemapGroups` | none | `BasemapGroup[]` | The named groups of basemap layers, with whether each is shown |
 | `map:getBasemapStyles` | none | `{ name: string }[]` | The basemap styles the mission offers |
@@ -577,27 +577,27 @@ window.mmgisAPI.request('map:showPopup', {
 | `layers:getAll` | none | `LayerId[]` | Get all layer names |
 | `layers:getAllConfigs` | none | `Record<string, object>` | Every layer's configuration, by UUID. The answer is a copy |
 | `layers:getAllOpacities` | none | `Record<string, number>` | Every layer's opacity, by UUID |
-| `layers:getBounds` | `LayerId` (optional) | `Bounds \| null \| Record<string, Bounds \| null>` | Where a layer sits on the map. Asking for every layer at once is slow. `null` when it is not known |
-| `layers:getCogCapabilities` | `LayerId` (optional) | `CogCapabilities \| null \| Record<string, CogCapabilities \| null>` | Whether a layer has a colormap, can change it, and has had it changed. Every layer when called with none |
+| `layers:getBounds` | `LayerId \| null` (optional) | `Bounds \| null \| Record<string, Bounds \| null>` | Where a layer sits on the map. Asking for every layer at once is slow. `null` when it is not known |
+| `layers:getCogCapabilities` | `LayerId \| null` (optional) | `CogCapabilities \| null \| Record<string, CogCapabilities \| null>` | Whether a layer has a colormap, can change it, and has had it changed. Every layer when called with none |
 | `layers:getColormapColors` | `{ layerUUID: LayerId, colormap: string }` | `string[] \| null` | One ramp's colors as CSS strings, as the layer's sources define it (bundled ramp first, then its TiTiler); `_r` answers the ramp reversed. `null` for a ramp no source holds |
 | `layers:getColormaps` | `LayerId` | `string[] \| null` | The colormap ramp names a layer can be offered, forward and `_r`-reversed: its TiTiler's `/colorMaps` list, or the bundled ramps when it has no TiTiler or the list cannot be read. `null` for an unknown layer |
 | `layers:getConfig` | `LayerId` | `object \| null` | Get layer configuration. The answer is a copy: to change a layer, use `layers:updateConfig` |
-| `layers:getDataCoverage` | `LayerId` (optional) | `LayerDataCoverage \| null \| Record<string, LayerDataCoverage \| null>` | Whether a layer has data at the current time, and when it has data. Every layer when called with none |
-| `layers:getLegend` | `LayerId` (optional) | `LayerLegend \| null \| Record<string, LayerLegend \| null>` | Get a layer's resolved legend: `type` (`'gradient' \| 'categorical' \| 'text' \| 'none'`), `stops` (resolved CSS colors or null), `min`/`max` (numbers or null when unset), `unit` (`{ label }` or null), `swatches` (`{ color, label }[]` or null), and `colormap` (name or null). A layer whose legend fails to build answers `type: 'none'` |
+| `layers:getDataCoverage` | `LayerId \| null` (optional) | `LayerDataCoverage \| null \| Record<string, LayerDataCoverage \| null>` | Whether a layer has data at the current time, and when it has data. Every layer when called with none |
+| `layers:getLegend` | `LayerId \| null` (optional) | `LayerLegend \| null \| Record<string, LayerLegend \| null>` | Get a layer's resolved legend: `type` (`'gradient' \| 'categorical' \| 'text' \| 'none'`), `stops` (resolved CSS colors or null), `min`/`max` (numbers or null when unset), `unit` (`{ label }` or null), `swatches` (`{ color, label }[]` or null), and `colormap` (name or null). A layer whose legend fails to build answers `type: 'none'` |
 | `layers:getListed` | none | `Record<string, boolean>` | Which layers are hidden from layer lists: `false` for each hidden one, and nothing for the rest |
-| `layers:getLoadStatus` | `LayerId` (optional) | `{ status: string, message: string \| null } \| null \| Record<string, { status: string, message: string \| null } \| null>` | Whether a layer has loaded, or every layer when called with none. `null` until it is known |
+| `layers:getLoadStatus` | `LayerId \| null` (optional) | `{ status: string, message: string \| null } \| null \| Record<string, { status: string, message: string \| null } \| null>` | Whether a layer has loaded, or every layer when called with none. `null` until it is known |
 | `layers:getOpacity` | `LayerId` | `number` | A layer's opacity, from 0 to 1 |
 | `layers:getOrder` | none | `LayerId[]` | Draw order as layer UUIDs, top first, headers excluded |
-| `layers:getRuns` | `LayerId` (optional) | `LayerRuns \| null \| Record<string, LayerRuns \| null>` | The model runs a layer offers and the one it is pinned to. `null` for a layer without runs; every layer that has them when called with none |
-| `layers:getTemporalExtent` | `LayerId` (optional) | `TemporalExtent \| null \| Record<string, TemporalExtent \| null>` | When the layer has data: `start`/`end` are ISO datetimes (or `null`) with `now`-style policies in `dataStartTime`/`dataEndTime` resolved at the moment of asking, and a periodic layer's `end` floored to its last step. `interval` is the layer's parsed `time.interval` as `{ years, months, weeks, days, hours, minutes, seconds }`, or `null` when it declares none or an unparseable one. `periodAnchor` is the ISO instant the layer's requested periods step from, or `null` when it requests none. Called without a layer, answers for every layer. A tile, vector or vector tile layer with an `interval` of an hour or more requests only the period holding the cursor, not the whole Time Control window, unless the layer lists Data Dates (`time.dataDates`): see `getLayerStartTime` in the Main JavaScript API |
-| `layers:getTiTilerUrl` | `LayerId` (optional) | `string \| null \| Record<string, string \| null>` | The TiTiler service a layer uses, or `null` when it has none. Every layer when called with none |
+| `layers:getRuns` | `LayerId \| null` (optional) | `LayerRuns \| null \| Record<string, LayerRuns \| null>` | The model runs a layer offers and the one it is pinned to. `null` for a layer without runs; every layer that has them when called with none |
+| `layers:getTemporalExtent` | `LayerId \| null` (optional) | `TemporalExtent \| null \| Record<string, TemporalExtent \| null>` | When the layer has data: `start`/`end` are ISO datetimes (or `null`) with `now`-style policies in `dataStartTime`/`dataEndTime` resolved at the moment of asking, and a periodic layer's `end` floored to its last step. `interval` is the layer's parsed `time.interval` as `{ years, months, weeks, days, hours, minutes, seconds }`, or `null` when it declares none or an unparseable one. `periodAnchor` is the ISO instant the layer's requested periods step from, or `null` when it requests none. Called without a layer, answers for every layer. A tile, vector or vector tile layer with an `interval` of an hour or more requests only the period holding the cursor, not the whole Time Control window, unless the layer lists Data Dates (`time.dataDates`): see `getLayerStartTime` in the Main JavaScript API |
+| `layers:getTiTilerUrl` | `LayerId \| null` (optional) | `string \| null \| Record<string, string \| null>` | The TiTiler service a layer uses, or `null` when it has none. Every layer when called with none |
 | `layers:getTree` | none | `LayerTreeNode[]` | The configured grouping in config order: each header is `{ kind: 'group', id, children }` and each other layer `{ kind: 'layer', id }`, with ids as layer UUIDs. A header's title, description and `expanded` setting are in its config: see `layers:getConfig` |
 | `layers:getVisible` | none | `Record<string, boolean>` | Get visibility state of all layers. |
 | `layers:isVisible` | `LayerId` | `boolean` | Whether a layer is on |
 | `layers:refresh` | `{ layerUUID: LayerId, options?: object }` | `any` | Redraw a layer with its current configuration. `false` when it cannot be refreshed |
 | `layers:removeLayer` | `LayerId` | `boolean` | Remove a layer for this session. `false` for an unknown layer |
 | `layers:resetColormap` | `LayerId` | `boolean` | Put a layer's ramp and bounds back to the ones it was configured with, undoing every `layers:setColormap`, and repaint it. A raster's runtime colormap fields are cleared, so a raster configured without a range paints without one again. `true` also for a layer already painting as configured; `false` for an unknown layer or one whose colormap cannot change |
-| `layers:setColormap` | `{ layerUUID: LayerId, colormap?: string, min?: number, max?: number }` | `boolean` | Change a layer's ramp (`_r` for reversed), its bounds, or both, and repaint it. A raster takes them as its runtime colormap fields; a vector layer coloured by a colormap `style.colorBy` takes them into that setting. `false`, changing nothing, for a layer whose colormap cannot change, a ramp not in its `layers:getColormaps` list, an empty change, or a `min`/`max` that is not two numbers with `min < max` (sent with a ramp, the ramp is refused too) |
+| `layers:setColormap` | `{ layerUUID: LayerId, colormap?: string \| null, min?: number \| null, max?: number \| null }` | `boolean` | Change a layer's ramp (`_r` for reversed), its bounds, or both, and repaint it. A raster takes them as its runtime colormap fields; a vector layer coloured by a colormap `style.colorBy` takes them into that setting. `false`, changing nothing, for a layer whose colormap cannot change, a ramp not in its `layers:getColormaps` list, an empty change, or a `min`/`max` that is not two numbers with `min < max` (sent with a ramp, the ramp is refused too) |
 | `layers:setGroupOpacity` | `{ groupId: LayerId, opacity: number }` | `LayerId[] \| null` | Set one opacity in [0, 1] on every layer in a group, nested groups included. Returns the layer UUIDs set, or `null` for an unknown group or an opacity outside [0, 1] |
 | `layers:setListed` | `{ updates: Record<string, boolean>, source?: string }` | `boolean` | Show or hide layers in layer lists, without switching them on or off |
 | `layers:setOpacity` | `{ layerUUID: LayerId, opacity: number }` | `boolean` | Set a layer's opacity. `false` for an unknown layer |
@@ -640,7 +640,7 @@ const applied = await window.mmgisAPI.request('layers:setOrder', {
 | `time:getStart` | none | `DateTime \| null` (optional) | Get start time |
 | `time:getTimeZone` | none | `string` | Name of the zone `time:getCurrentFormatted` and `time:formatTime` write in (`'UTC'`), for labelling the times they return |
 | `time:isEnabled` | none | `boolean` | Whether the mission has time enabled. The getters below return `null` both when time is off and when it is on but not yet seeded |
-| `time:set` | `{ startTime: string, endTime: string, isRelative?: boolean, timeOffset?: string, currentTime?: string \| null, customTimes?: any }` | `boolean` | Set time range |
+| `time:set` | `{ startTime: string \| number, endTime: string \| number, isRelative?: boolean, timeOffset?: string \| number, currentTime?: string \| number \| null, customTimes?: any }` | `boolean` | Set time range. With `isRelative`, the times are offsets from now, in seconds or as `hh:mm:ss` |
 
 <!-- /bus -->
 
@@ -1015,6 +1015,8 @@ A plugin declares its channels in its `config.json`, next to its `id`:
 
 - `type` names one of the [shared types](#shared-types), and what is sent is checked against it. For a command it describes the params.
 - `payload`, `params` and `result` are text for these docs, and are not checked.
+
+Restart the development server after changing a `config.json`, because it reads them only when it starts.
 
 Core channels are declared in `src/essence/mmgisAPI/contract/channels/`. After changing a declaration, run `npm run docs:bus` to update the docs. The unit tests fail when a channel is used but not declared, or when the docs are out of date.
 
