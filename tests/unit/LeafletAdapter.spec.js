@@ -150,6 +150,19 @@ test.describe('LeafletAdapter - Lifecycle', () => {
         expect(adapter.getNativeMap()).toBeNull()
     })
 
+    test('setCursor() sets the cursor of the element Leaflet draws in, and null restores it', () => {
+        const { fakeContainer } = setup()
+        const adapter = new LeafletAdapter()
+
+        adapter.init({ containerId: 'map' })
+
+        fakeContainer.style = {}
+        adapter.setCursor('crosshair')
+        expect(fakeContainer.style.cursor).toBe('crosshair')
+        adapter.setCursor(null)
+        expect(fakeContainer.style.cursor).toBe('')
+    })
+
     test('getContainer() returns the DOM element after init', () => {
         const { fakeContainer } = setup()
         const adapter = new LeafletAdapter()

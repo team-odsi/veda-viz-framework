@@ -11,7 +11,6 @@ import type {
 } from '../lib'
 
 const MEASURE_LABEL_ID = 'plugin:mapcontrol:measure-label'
-const MAP_CURSOR_IDS = ['mapScreen', 'map']
 
 export const selectBasemap = (style: BasemapStyle): void => {
     void mmgisRequest('map:setBasemap', style.name)
@@ -61,35 +60,18 @@ export const removeOverlay = (id: string): void => {
     void mmgisRequest('map:removeLayer', { id })
 }
 
-/**
- * Show (or move) the measure distance label as an engine-anchored HTML
- * overlay. map:addOverlay replaces an existing id, and the engine keeps the
- * node positioned across pan/zoom.
- */
+/** Show (or move) the measured distance, kept at its place on the map. */
 export const showMeasureLabel = (latlng: LatLng, text: string): void => {
-    void mmgisRequest('map:addOverlay', {
-        id: MEASURE_LABEL_ID,
-        latlng,
-        mount: (node: HTMLElement) => {
-            node.className = 'blocks-measure-label'
-            node.textContent = text
-        },
-    })
+    void mmgisRequest('map:setLabel', { id: MEASURE_LABEL_ID, latlng, text })
 }
 
 export const removeMeasureLabel = (): void => {
     void mmgisRequest('map:removeOverlay', { id: MEASURE_LABEL_ID })
 }
 
-/** Set the cursor on the live map canvas (DOM, not bus). */
+/** Set the pointer shown over the map; an empty string clears it. */
 export const setCursor = (cursor: string): void => {
-    for (const id of MAP_CURSOR_IDS) {
-        const el = document.getElementById(id)
-        if (el) {
-            el.style.cursor = cursor
-            return
-        }
-    }
+    void mmgisRequest('map:setCursor', { cursor })
 }
 
 /** Fly to a geocode result. */

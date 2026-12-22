@@ -47,6 +47,7 @@ import {
     LeafletAdapter,
     DeckGLAdapter,
 } from '../MapEngines/index'
+import { labelOverlay } from './mapLabel'
 import {
     drawPayload,
     featureClickPayload,
@@ -362,6 +363,14 @@ let Map_ = {
                 // Anchored HTML overlays — implemented per-engine on IMapEngine
                 window.mmgisAPI.provide('map:addOverlay', (options) => {
                     engine.addOverlay(options)
+                    return true
+                }),
+                window.mmgisAPI.provide('map:setLabel', (label) => {
+                    engine.addOverlay(labelOverlay(label))
+                    return true
+                }),
+                window.mmgisAPI.provide('map:setCursor', ({ cursor }) => {
+                    engine.setCursor(cursor || null)
                     return true
                 }),
                 window.mmgisAPI.provide('map:removeOverlay', ({ id }) => {

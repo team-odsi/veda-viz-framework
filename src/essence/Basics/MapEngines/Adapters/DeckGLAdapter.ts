@@ -442,6 +442,9 @@ export class DeckGLAdapter implements IMapEngine<Deck, Layer, PickingInfo> {
     private _featureClickHandler: FeatureInteractionHandler | null = null
     private _featureHoverHandler: FeatureInteractionHandler | null = null
 
+    /** Set by {@link setCursor}; deck asks for it on every frame. */
+    private _cursor: string | null = null
+
     private _drawingShape: DrawShape | null = null
     private _terraDraw: TerraDraw | null = null
     private _terraDrawListeners: Array<() => void> = []
@@ -888,6 +891,10 @@ export class DeckGLAdapter implements IMapEngine<Deck, Layer, PickingInfo> {
 
     getContainer(): HTMLElement {
         return this._container
+    }
+
+    setCursor(cursor: string | null): void {
+        this._cursor = cursor
     }
 
     /**
@@ -2486,7 +2493,8 @@ export class DeckGLAdapter implements IMapEngine<Deck, Layer, PickingInfo> {
     }: {
         isDragging: boolean
         isHovering: boolean
-    }): string => (isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab')
+    }): string =>
+        isDragging ? 'grabbing' : this._cursor ?? (isHovering ? 'pointer' : 'grab')
 
     private _onPointerHover = (info: PickingInfo): void => {
         if (this._drawingShape) return

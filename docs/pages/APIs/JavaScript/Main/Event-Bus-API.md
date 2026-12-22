@@ -503,9 +503,11 @@ has already delivered — the request can resolve after a later event lands.
 | `map:panTo` | `LatLngLike` | `true` | Pan map to coordinates |
 | `map:queryRenderedFeatures` | `{ latlng: LatLng, radius?: number, layers?: LayerId[] }` | `{ feature: Feature, layerId?: LayerId \| null }[]` | The features drawn within `radius` pixels of a map coordinate (only the topmost one when `radius` is omitted), optionally limited to the given layer ids, each as plain GeoJSON. A vector tile feature's geometry is as precise as the tile it was drawn from, so the same point read at a higher zoom lands closer to its true position |
 | `map:removeLayer` | `{ id: string }` | `true` | Remove a layer made with `map:createLayer` |
-| `map:removeOverlay` | `{ id: string }` | `true` | Remove an overlay made with `map:addOverlay` |
+| `map:removeOverlay` | `{ id: string }` | `true` | Remove what `map:addOverlay` or `map:setLabel` put on the map |
 | `map:setBasemap` | `string` | `boolean` | Switch to the basemap style with this name. `false` when there is none, or the map engine cannot switch |
 | `map:setBasemapGroupVisible` | `{ id: string, visible?: boolean }` | `boolean` | Show or hide a basemap group. `false` when it is unknown or the map engine cannot |
+| `map:setCursor` | `{ cursor: string \| null }` | `true` | Show a CSS cursor over the map. `null` goes back to the usual one, whichever plugin set the cursor |
+| `map:setLabel` | `{ id: string, latlng: LatLngLike, text: string }` | `true` | Show a line of text at a coordinate. Another call with the same `id` replaces it, and `map:removeOverlay` takes it down |
 | `map:setView` | `{ center: LatLngLike, zoom?: number }` | `boolean` | Set map view |
 | `map:showPopup` | `MapPopupRequest` | `{ action: 'primary' \| 'secondary' \| 'dismiss' \| 'closed' }` | Show a map-anchored card, replacing any current one. Answers only once it closes. `latlng` is required, and so is one of `title` (text) and `html` (sanitized); each action carries a `label`, and focus lands on the first one when the card opens |
 | `map:writeCoordinateURL` | none | `string \| null` | The current view as a complete share URL. `null` until the mission has loaded |

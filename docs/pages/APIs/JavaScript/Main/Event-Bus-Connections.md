@@ -69,7 +69,7 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `layers:toggleGroup` | core | LayerManager |
 | `layers:updateConfig` | core | none |
 | `legend:made` | Legend | none |
-| `map:addOverlay` | core | MapControl |
+| `map:addOverlay` | core | none |
 | `map:basemapGroupsChanged` | core | MapControl |
 | `map:click` | core | MapControl |
 | `map:comparison:disable` | core | Comparison |
@@ -118,6 +118,8 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `map:removeOverlay` | core | MapControl |
 | `map:setBasemap` | core | MapControl, core |
 | `map:setBasemapGroupVisible` | core | MapControl, core |
+| `map:setCursor` | core | MapControl |
+| `map:setLabel` | core | MapControl |
 | `map:setView` | core | none |
 | `map:showPopup` | core | AOI, FeaturePopup |
 | `map:writeCoordinateURL` | core | _shared |

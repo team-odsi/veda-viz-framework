@@ -2358,6 +2358,16 @@ test.describe('DeckGLAdapter', () => {
                 expect(props.getCursor({ isDragging: true, isHovering: true })).toBe('grabbing')
             })
 
+            test(`${mode} mode shows the cursor it is given until that is cleared`, () => {
+                const { adapter, props } = initAdapter(basemap)
+                const over = (isHovering) => props.getCursor({ isDragging: false, isHovering })
+                adapter.setCursor('crosshair')
+                expect([over(true), over(false)]).toEqual(['crosshair', 'crosshair'])
+                expect(props.getCursor({ isDragging: true, isHovering: false })).toBe('grabbing')
+                adapter.setCursor(null)
+                expect([over(true), over(false)]).toEqual(['pointer', 'grab'])
+            })
+
             test(`${mode} mode reports the clicks deck picks`, () => {
                 const { adapter, props } = initAdapter(basemap)
                 const clicks = []
