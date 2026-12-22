@@ -79,8 +79,9 @@ contain them.
 ### 3. Shared types have names and are checked at run time
 
 Payloads are described with [Zod](https://zod.dev) schemas. Types that several channels use, such
-as `TimeWindow` or `Feature`, have a name. One definition gives the TypeScript type, the run-time
-check and the text in the docs. A plugin refers to a type by its name in `config.json`:
+as `TimeWindow` or `Feature`, have a name. One definition gives the run-time check and the text in
+the docs. Code that uses a payload still declares its own TypeScript type. A plugin refers to a
+type by its name in `config.json`:
 
 ```json
 {
@@ -102,7 +103,7 @@ channels, so adding one is a deliberate choice.
 | Where | What a problem does |
 |-------|---------------------|
 | Development | Prints a console error, once per channel and problem. The message is still delivered. |
-| Tests | Fails the test. |
+| Tests | Fails the test, when it uses the real bus. Specs that replace the bus with a fake one are not checked. |
 | Production | Nothing. Neither the checks nor the schemas are loaded. |
 
 The Plugin Communication Model decided that production validates only marketplace plugins. That
@@ -150,7 +151,9 @@ do, and the two would be tied together again. Values also make replay safe. A pl
 late can be given the current area, but replaying an old "run" would repeat an action nobody asked
 for.
 
-Commands remain the way to ask **core** to do something.
+Commands remain the way to ask **core** to do something. Plugins can declare commands too, and some
+existing plugins call each other's. That ties them together, so once connections exist they should
+be used instead.
 
 ### 6. Docs are generated from the declarations
 

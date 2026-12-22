@@ -193,7 +193,7 @@ nav_order: 2
 
 # Event Bus Connections
 
-Who sends and who uses each channel of the [Event Bus](/apis/javascript/event-bus), read from the source code. This page is generated: run \`npm run docs:bus\` to update it.
+Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/event-bus), read from the source code. This page is generated: run \`npm run docs:bus\` to update it.
 
 \`core\` is the app itself. Any other name is a directory in \`src/essence/Tools\`; \`_shared\` there is code that several plugins use. \`none\` means that nothing in this repository does it under a fixed name. A plugin may still do it under a name chosen at run time (listed at the end), and so may a mission or an outside page.
 `

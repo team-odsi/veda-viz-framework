@@ -836,7 +836,7 @@ Each plugin declares these in its own `config.json`. A plugin that declares `*` 
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `plugin:comparison:startWithDates` | `TimeWindow` | Open the panel comparing dates |
+| `plugin:comparison:startWithDates` | `TimeWindow, or nothing` | Open the panel comparing dates |
 | `plugin:comparison:startWithLayer` | `{ layerId: LayerId }` | Open the panel comparing layers, with this one on the left |
 
 <!-- /bus -->
@@ -996,7 +996,7 @@ Examples:
 
 ## Declaring a Channel
 
-Every channel used in this repository is declared, with what it carries and what it is for. The tables on this page are written from those declarations, and [Event Bus Connections](/apis/javascript/event-bus-connections) lists who uses each one.
+Every channel used in this repository is declared, with what it carries and what it is for. The tables on this page are written from those declarations, and [Event Bus Connections](/MMGIS/apis/javascript/event-bus-connections) lists who uses each one.
 
 A plugin declares its channels in its `config.json`, next to its `id`:
 
