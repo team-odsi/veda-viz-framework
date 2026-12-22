@@ -137,6 +137,125 @@ export const CommandResult = z
     ])
     .meta({ id: 'CommandResult' })
 
+/** Epoch milliseconds, or an infinity for a span with an open end. */
+export const EpochMs = z
+    .custom<number>((value) => typeof value === 'number' && !Number.isNaN(value), {
+        message: 'expected epoch milliseconds',
+    })
+    .meta({ id: 'EpochMs' })
+
+/** A point as an object, or as `[lat, lng]` with an optional altitude. */
+export const LatLngLike = z
+    .union([
+        LatLng,
+        z.tuple([z.number(), z.number()]),
+        z.tuple([z.number(), z.number(), z.number()]),
+    ])
+    .meta({ id: 'LatLngLike' })
+
+export const LayerTreeNode: z.ZodType = z
+    .union([
+        z.object({
+            kind: z.literal('group'),
+            id: LayerId,
+            get children() {
+                return z.array(LayerTreeNode)
+            },
+        }),
+        z.object({ kind: z.literal('layer'), id: LayerId }),
+    ])
+    .meta({ id: 'LayerTreeNode' })
+
+export const LayerLegend = z
+    .object({
+        type: z.enum(['gradient', 'categorical', 'text', 'none']),
+        stops: z.array(z.string()).nullable(),
+        min: z.number().nullable(),
+        max: z.number().nullable(),
+        unit: z.object({ label: z.string() }).nullable(),
+        swatches: z.array(z.object({ color: z.string(), label: z.string() })).nullable(),
+        colormap: z.string().nullable(),
+    })
+    .meta({ id: 'LayerLegend' })
+
+export const CogCapabilities = z
+    .object({
+        hasColormap: z.boolean(),
+        canChangeColormap: z.boolean(),
+        colormapModified: z.boolean().optional(),
+    })
+    .meta({ id: 'CogCapabilities' })
+
+export const Duration = z
+    .object({
+        years: z.number(),
+        months: z.number(),
+        weeks: z.number(),
+        days: z.number(),
+        hours: z.number(),
+        minutes: z.number(),
+        seconds: z.number(),
+    })
+    .meta({ id: 'Duration' })
+
+export const TemporalExtent = z
+    .object({
+        start: DateTime.nullable(),
+        end: DateTime.nullable(),
+        interval: Duration.nullable(),
+        periodAnchor: DateTime.nullable(),
+    })
+    .meta({ id: 'TemporalExtent' })
+
+export const LayerRuns = z
+    .object({
+        runs: z.array(z.string()),
+        selected: z.string().nullable(),
+        step: z.string(),
+        leadRange: z.tuple([z.number(), z.number()]).nullable(),
+        lead: z.unknown(),
+    })
+    .meta({ id: 'LayerRuns' })
+
+const CoverageSpan = z.object({
+    start: EpochMs,
+    end: EpochMs,
+    at: EpochMs.optional(),
+    unit: z.enum(['year', 'month', 'day', 'hour']).optional(),
+})
+
+export const LayerDataCoverage = z
+    .object({
+        outOfDataRange: z.boolean(),
+        kind: z.enum(['continuous', 'sparse']).nullable(),
+        spans: z.array(CoverageSpan).nullable(),
+        requestedWindow: z.object({ start: EpochMs, end: EpochMs }).nullable(),
+        periodic: z.boolean(),
+    })
+    .meta({ id: 'LayerDataCoverage' })
+
+const BasemapGroupState = z.object({
+    id: z.string(),
+    name: z.string(),
+    state: z.enum(['on', 'off', 'mixed']),
+})
+
+export const BasemapGroup = BasemapGroupState.extend({
+    children: z.array(BasemapGroupState).optional(),
+}).meta({ id: 'BasemapGroup' })
+
+const MapPopupAction = z.object({ label: z.string() })
+
+export const MapPopupRequest = z
+    .object({
+        latlng: LatLng,
+        title: z.string().optional(),
+        html: z.string().optional(),
+        primaryAction: MapPopupAction.optional(),
+        secondaryAction: MapPopupAction.optional(),
+    })
+    .meta({ id: 'MapPopupRequest' })
+
 export const TYPES: Record<string, z.ZodType> = {
     LayerId,
     DateTime,
@@ -149,4 +268,15 @@ export const TYPES: Record<string, z.ZodType> = {
     PanelInfo,
     PluginInfo,
     CommandResult,
+    EpochMs,
+    LatLngLike,
+    LayerTreeNode,
+    LayerLegend,
+    CogCapabilities,
+    Duration,
+    TemporalExtent,
+    LayerRuns,
+    LayerDataCoverage,
+    BasemapGroup,
+    MapPopupRequest,
 }

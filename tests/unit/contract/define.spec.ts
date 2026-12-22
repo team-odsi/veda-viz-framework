@@ -29,6 +29,7 @@ describe('describeSchema', () => {
         [none, 'none'],
         [z.unknown(), 'any'],
         [z.array(LayerId), 'LayerId[]'],
+        [LayerId.optional(), 'LayerId (optional)'],
         [z.enum(['a', 'b']), "'a' | 'b'"],
         [z.record(z.string(), z.number()), 'Record<string, number>'],
     ])('describes %#', (schema, text) => expect(describeSchema(schema)).toBe(text))

@@ -55,6 +55,9 @@ const describeNode = (node: JsonSchema): string => {
 /** Short, TypeScript-like text for a schema, using the names of shared types. */
 export const describeSchema = (schema: z.ZodType): string => {
     if (schema === none) return 'none'
+    if (schema instanceof z.ZodOptional) {
+        return `${describeSchema(schema.unwrap() as z.ZodType)} (optional)`
+    }
     const name = schema.meta()?.id
     if (name) return name
     return describeNode(z.toJSONSchema(schema, { unrepresentable: 'any' }) as JsonSchema)
