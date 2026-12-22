@@ -639,7 +639,7 @@ const applied = await window.mmgisAPI.request('layers:setOrder', {
 | `time:getTimeZone` | none | `string` | Name of the zone `time:getCurrentFormatted` and `time:formatTime` write in (`'UTC'`), for labelling the times they return |
 | `time:isEnabled` | none | `boolean` | Whether the mission has time enabled. The getters below return `null` both when time is off and when it is on but not yet seeded |
 | `time:set` | `{ startTime: string \| number, endTime: string \| number, isRelative?: boolean, timeOffset?: string \| number, currentTime?: string \| number \| null, customTimes?: any }` | `boolean` | Set time range. With `isRelative`, the times are offsets from now, in seconds or as `hh:mm:ss` |
-| `time:setWindow` | `{ startTime: DateTime \| null, endTime: DateTime \| null, currentTime?: DateTime \| null }` | `boolean` | Set the time window, as ISO 8601 strings. It is committed, and `time:changed` fired, before the call returns. Without a `currentTime`, `endTime` is used. `false`, changing nothing, while time is disabled for the mission |
+| `time:setWindow` | `{ startTime: DateTime, endTime: DateTime, currentTime?: DateTime \| null }` | `boolean` | Set the time window, as ISO 8601 strings. It is committed, and `time:changed` fired, before the call returns. Without a `currentTime`, `endTime` is used. `false`, changing nothing, while time is disabled for the mission, or for a missing or unreadable time. Use `time:set` for times relative to now |
 
 <!-- /bus -->
 

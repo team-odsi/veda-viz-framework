@@ -196,7 +196,7 @@ describe('old names', () => {
         ALIASES[oldName] = { to: newName, isCommand: true }
         listen(oldName, () => {})
         expect(warn.mock.calls).toEqual([
-            [`[mmgisAPI] "${oldName}" is now "${newName}", a command: request it, listeners do not hear it`],
+            [`[mmgisAPI] "${oldName}" is now "${newName}", a command: request it. Listeners do not hear requests`],
         ])
     })
 

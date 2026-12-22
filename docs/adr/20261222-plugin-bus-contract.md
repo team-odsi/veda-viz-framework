@@ -83,8 +83,8 @@ identified by `layerId`. Pointer, camera and drawing events on the map (`map:cli
 **Changing a name.** The old name has to keep working, because saved missions and outside pages can
 contain it. The bus holds a table of old names. A listener under an old name receives the payload
 that name had, without any live objects, and the console warns once. An old event that is now a
-command can be emitted but no longer heard. Old names have no removal date, so a rename is a lasting
-cost and should be rare.
+command can still be emitted, but its listeners do not hear plugins that request the command. Old
+names have no removal date, so a rename is a lasting cost and should be rare.
 
 **Emitting a command** calls its owner and drops the answer. Buttons in saved missions rely on this.
 

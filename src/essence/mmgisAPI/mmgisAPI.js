@@ -37,7 +37,7 @@ const resolveOldName = (name) => {
     const alias = findAlias(name)
     if (alias && !warnedOldNames.has(name)) {
         warnedOldNames.add(name)
-        const hint = alias.isCommand ? ', a command: request it, listeners do not hear it' : ''
+        const hint = alias.isCommand ? ', a command: request it. Listeners do not hear requests' : ''
         console.warn(`[mmgisAPI] "${name}" is now "${alias.to}"${hint}`)
     }
     return alias

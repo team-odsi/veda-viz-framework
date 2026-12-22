@@ -5,6 +5,7 @@ vi.mock('../../src/essence/Basics/Map_/Map_', () => ({ default: {} }))
 import L_ from '../../src/essence/Basics/Layers_/Layers_'
 import TimeControl from '../../src/essence/Basics/TimeControl_/TimeControl'
 import { mmgisAPI } from '../../src/essence/mmgisAPI/mmgisAPI'
+import { withoutBusCheck } from './contract/strictBusCheck'
 
 const WINDOW = {
     startTime: '2025-01-01T00:00:00Z',
@@ -46,6 +47,18 @@ test('answers false and changes nothing while time is off', async () => {
     expect(await mmgisAPI.request('time:setWindow', WINDOW)).toBe(false)
     expect(changes).toEqual([])
 })
+
+test.each([
+    ['nothing', undefined],
+    ['no times', {}],
+    ['a null start', { ...WINDOW, startTime: null }],
+    ['an end that is no time', { ...WINDOW, endTime: 'soon' }],
+    ['a current time that is no time', { ...WINDOW, currentTime: 'soon' }],
+])('answers false and changes nothing for %s', (_, params) =>
+    withoutBusCheck(async () => {
+        expect(await mmgisAPI.request('time:setWindow', params)).toBe(false)
+        expect(changes).toEqual([])
+    })())
 
 test('emitting the earlier name still commits the window at once', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})

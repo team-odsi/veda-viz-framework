@@ -130,8 +130,15 @@ var TimeControl = {
                 // own request causes by hearing it before the call returns.
                 window.mmgisAPI.provide(
                     'time:setWindow',
-                    ({ startTime, endTime, currentTime }) => {
-                        if (!TimeControl.enabled) return false
+                    ({ startTime, endTime, currentTime } = {}) => {
+                        const isTime = (time) => !isNaN(Date.parse(time))
+                        if (
+                            !TimeControl.enabled ||
+                            !isTime(startTime) ||
+                            !isTime(endTime) ||
+                            (currentTime != null && !isTime(currentTime))
+                        )
+                            return false
                         timeInputChange(startTime, endTime, currentTime)
                         return true
                     }

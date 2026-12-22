@@ -17,8 +17,13 @@ export const TIME_CHANNELS: Record<string, ChannelDef> = {
             'Set the time window, as ISO 8601 strings. It is committed, and ' +
             '`time:changed` fired, before the call returns. Without a ' +
             '`currentTime`, `endTime` is used. `false`, changing nothing, while ' +
-            'time is disabled for the mission',
-        params: TimeWindow.partial({ currentTime: true }),
+            'time is disabled for the mission, or for a missing or unreadable time. ' +
+            'Use `time:set` for times relative to now',
+        params: z.strictObject({
+            startTime: DateTime,
+            endTime: DateTime,
+            currentTime: DateTime.nullish(),
+        }),
         result: z.boolean(),
     }),
     'time:layersReloaded': event({
