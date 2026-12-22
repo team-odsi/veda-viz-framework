@@ -42,7 +42,7 @@
             "doc": "Open the panel comparing layers, with this one on the left"
         },
         "startWithDates": {
-            "type": "TimeWindow",
+            "payload": "TimeWindow, or nothing",
             "doc": "Open the panel comparing dates"
         }
     }

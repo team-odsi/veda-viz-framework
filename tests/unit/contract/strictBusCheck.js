@@ -1,13 +1,15 @@
 import { CHANNELS } from '../../../src/essence/mmgisAPI/contract/channels'
 import { createBusCheck } from '../../../src/essence/mmgisAPI/contract/check'
 import { installBusCheck } from '../../../src/essence/mmgisAPI/contract/hook'
-import { readPluginConfigs } from './readPluginConfigs'
+import { readInstalledPluginConfigs, readPluginConfigs } from './readPluginConfigs'
 
 const problems = []
 
 const strictCheck = createBusCheck({
     channels: CHANNELS,
-    pluginConfigs: readPluginConfigs().map(({ config }) => config),
+    pluginConfigs: [...readPluginConfigs(), ...readInstalledPluginConfigs()].map(
+        ({ config }) => config
+    ),
     report: (message) => {
         problems.push(message)
         throw new Error(message)
