@@ -22,13 +22,6 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `feature:active` | core | none |
 | `globe:getMouse` | core | none |
 | `globe:getZoom` | core | none |
-| `layer:cogColormapChange` | LayerManager | none |
-| `layer:cogRescaleChange` | LayerManager | none |
-| `layer:listedChange` | core | LayerManager |
-| `layer:opacityChange` | LayerManager | LayerManager |
-| `layer:refreshStatusChange` | LayerManager | Comparison, LayerManager |
-| `layer:runChange` | core | LayerManager |
-| `layer:viewportLoaded` | core | FeaturePopup |
 | `layer:visibilityChange` | LayerManager, Layers | Comparison, LayerManager, Timeline |
 | `layers:addLayer` | core | AddTempLayer |
 | `layers:configChanged` | core | LayerManager, Timeline |
@@ -53,12 +46,15 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `layers:getTree` | core | LayerManager, Timeline |
 | `layers:getVisible` | core | Comparison, FetchStats, LayerManager, Timeline, _shared |
 | `layers:isVisible` | core | none |
-| `layers:listChanged` | core | FeaturePopup, LayerFilter, LayerManager |
+| `layers:listChanged` | core | Comparison, FeaturePopup, LayerFilter, LayerManager |
+| `layers:listedSetChanged` | core | LayerManager |
 | `layers:loadStatusChanged` | core | AddTempLayer |
+| `layers:opacityChanged` | core | LayerManager |
 | `layers:orderChanged` | core | LayerManager, Timeline |
 | `layers:refresh` | core | none |
 | `layers:removeLayer` | core | none |
 | `layers:resetColormap` | core | LayerManager |
+| `layers:runChanged` | core | LayerManager |
 | `layers:setColormap` | core | LayerManager |
 | `layers:setGroupOpacity` | core | LayerManager |
 | `layers:setListed` | core | LayerFilter |
@@ -68,6 +64,7 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `layers:toggle` | core | LayerManager |
 | `layers:toggleGroup` | core | LayerManager |
 | `layers:updateConfig` | core | none |
+| `layers:viewportLoaded` | core | FeaturePopup |
 | `legend:made` | Legend | none |
 | `map:addOverlay` | core | none |
 | `map:basemapGroupsChanged` | core | MapControl |

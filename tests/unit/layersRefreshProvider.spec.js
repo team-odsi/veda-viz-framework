@@ -296,6 +296,7 @@ describe('layers:updateConfig provider', () => {
         expect(L_.layers.data.fc.url).toBe('b')
         expect(L_.layers.data.fc.time.dataStartTime).toBe('2026-09-21T07:00:00Z')
         expect(emit).toHaveBeenCalledWith('layers:configChanged', {
+            layerId: 'fc',
             layerName: 'fc',
             keys: ['url', 'time'],
         })

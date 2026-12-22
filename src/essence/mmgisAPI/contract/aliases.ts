@@ -13,7 +13,19 @@ export type Alias = {
     toOld?: (payload: any) => unknown
 }
 
-export const ALIASES: Record<string, Alias> = {}
+/** For a payload whose `layerName` is now `layerId`. */
+const layerIdRenamed = {
+    toNew: ({ layerName, ...rest }: any) => ({ layerId: layerName, ...rest }),
+    toOld: ({ layerId, ...rest }: any) => ({ layerName: layerId, ...rest }),
+}
+
+export const ALIASES: Record<string, Alias> = {
+    'layer:listedChange': { to: 'layers:listedSetChanged' },
+    'layer:opacityChange': { to: 'layers:opacityChanged', ...layerIdRenamed },
+    'layer:refreshStatusChange': { to: 'plugin:layermanager:refresh' },
+    'layer:runChange': { to: 'layers:runChanged', ...layerIdRenamed },
+    'layer:viewportLoaded': { to: 'layers:viewportLoaded', ...layerIdRenamed },
+}
 
 export const findAlias = (name: string): Alias | undefined =>
     Object.prototype.hasOwnProperty.call(ALIASES, name) ? ALIASES[name] : undefined

@@ -30,7 +30,7 @@
  * Listens to:
  *   - map:featureClick    (engine bus; filtered to layers that opted in)
  *   - layers:listChanged  (a layer gained or lost, so re-read the opt-ins)
- *   - layer:viewportLoaded  (re-anchor the card and pin to the clicked point)
+ *   - layers:viewportLoaded (re-anchor the card and pin to the clicked point)
  *
  * Requests:
  *   - layers:getAllConfigs / map:getEngineType / map:getZoom
@@ -116,8 +116,8 @@ const FeaturePopupTool = {
             this._cleanups.push(mmgisOn(event, handler))
         }
         subscribe('map:featureClick', (info) => this._onFeatureClick(info))
-        subscribe('layer:viewportLoaded', (event) => {
-            if (event?.layerName === this._point?.layerId) this._reanchor()
+        subscribe('layers:viewportLoaded', (event) => {
+            if (event?.layerId === this._point?.layerId) this._reanchor()
         })
         // A mission can gain or lose a layer after load, and with it the
         // popup a layer opted into.

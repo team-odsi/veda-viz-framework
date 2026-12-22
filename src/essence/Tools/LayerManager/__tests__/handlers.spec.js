@@ -102,16 +102,16 @@ test.describe('handlers', () => {
         expect(requests.some((r) => r.name === 'layers:toggle')).toBe(false)
     })
 
-    test('setOpacity issues layers:setOpacity and emits opacityChange', async () => {
-        const { emitCalls } = setupMock({ 'layers:setOpacity': true })
+    test('setOpacity asks core and leaves announcing it to core', async () => {
+        const { requests, emitCalls } = setupMock({ 'layers:setOpacity': true })
         await setOpacity('layerA', 0.5)
-        expect(emitCalls).toContainEqual({
-            event: 'layer:opacityChange',
-            payload: { layerName: 'layerA', opacity: 0.5 },
-        })
+        expect(requests).toEqual([
+            { name: 'layers:setOpacity', params: { layerId: 'layerA', opacity: 0.5 } },
+        ])
+        expect(emitCalls).toEqual([])
     })
 
-    test('setColormap hands the ramp to core, then announces and refreshes', async () => {
+    test('setColormap hands the ramp to core, then refreshes', async () => {
         const { requests, emitCalls } = setupMock({ 'layers:setColormap': true })
         let refreshCalled = false
         await setColormap('layerA', 'viridis_r', () => { refreshCalled = true })
@@ -119,30 +119,24 @@ test.describe('handlers', () => {
         expect(requests).toEqual([
             {
                 name: 'layers:setColormap',
-                params: { layerUUID: 'layerA', colormap: 'viridis_r' },
+                params: { layerId: 'layerA', colormap: 'viridis_r' },
             },
         ])
-        expect(emitCalls).toContainEqual({
-            event: 'layer:cogColormapChange',
-            payload: { layerName: 'layerA', colormap: 'viridis_r' },
-        })
+        expect(emitCalls).toEqual([])
         expect(refreshCalled).toBe(true)
     })
 
-    test('setRescale hands the bounds to core, then announces', async () => {
+    test('setRescale hands the bounds to core', async () => {
         const { requests, emitCalls } = setupMock({ 'layers:setColormap': true })
         await setRescale('layerA', 0, 5, () => {})
 
         expect(requests).toEqual([
             {
                 name: 'layers:setColormap',
-                params: { layerUUID: 'layerA', min: 0, max: 5 },
+                params: { layerId: 'layerA', min: 0, max: 5 },
             },
         ])
-        expect(emitCalls).toContainEqual({
-            event: 'layer:cogRescaleChange',
-            payload: { layerName: 'layerA', min: 0, max: 5 },
-        })
+        expect(emitCalls).toEqual([])
     })
 
     test('a change core refuses is neither announced nor refreshed', async () => {
@@ -460,7 +454,7 @@ test.describe('selectRun', () => {
         const { requests, emitCalls } = setupMock({ 'layers:setRun': true })
         expect(await selectRun('fc', '2026-09-21T06:00:00')).toBe(true)
         expect(requests).toEqual([
-            { name: 'layers:setRun', params: { layerUUID: 'fc', run: '2026-09-21T06:00:00' } },
+            { name: 'layers:setRun', params: { layerId: 'fc', run: '2026-09-21T06:00:00' } },
         ])
         expect(emitCalls).toEqual([])
     })
@@ -566,23 +560,13 @@ test.describe('group actions', () => {
         expect(refresh).toHaveBeenCalledTimes(1)
     })
 
-    test('setGroupOpacity announces each layer core set', async () => {
+    test('setGroupOpacity asks core and leaves announcing it to core', async () => {
         const emitCalls = []
         const { requests } = setupMock({ 'layers:setGroupOpacity': ['a', 'b'] }, emitCalls)
         await setGroupOpacity('g', 0.3)
         expect(requests).toEqual([
             { name: 'layers:setGroupOpacity', params: { groupId: 'g', opacity: 0.3 } },
         ])
-        expect(emitCalls.map((c) => c.payload)).toEqual([
-            { layerName: 'a', opacity: 0.3 },
-            { layerName: 'b', opacity: 0.3 },
-        ])
-    })
-
-    test('setGroupOpacity announces nothing when core refuses', async () => {
-        const emitCalls = []
-        setupMock({ 'layers:setGroupOpacity': () => null }, emitCalls)
-        await setGroupOpacity('g', 2)
         expect(emitCalls).toEqual([])
     })
 })

@@ -376,7 +376,7 @@ export type LayerDataCoverage = {
 }
 
 /** The wire shape of 'layers:dataCoverageChanged'. */
-export type LayerDataCoverageChange = LayerDataCoverage & { layerName: string }
+export type LayerDataCoverageChange = LayerDataCoverage & { layerId: string }
 
 /**
  * Data coverage for every layer, keyed by layer UUID.
@@ -542,7 +542,7 @@ export const mmgisGetLayerColormapColors = (
     colormap: string,
 ): Promise<string[] | null> =>
     mmgisRequestIfProvided<string[]>('layers:getColormapColors', {
-        layerUUID: layerId,
+        layerId,
         colormap,
     })
 
@@ -556,7 +556,7 @@ export const mmgisSetLayerColormap = async (
     change: { colormap?: string; min?: number; max?: number },
 ): Promise<boolean> =>
     (await mmgisRequestIfProvided<boolean>('layers:setColormap', {
-        layerUUID: layerId,
+        layerId,
         ...change,
     })) === true
 

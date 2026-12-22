@@ -2,7 +2,7 @@ import React from 'react'
 import $ from 'jquery'
 import { createRoot, type Root } from 'react-dom/client'
 import { MMGISLayerManagerAdapter } from './MMGISLayerManagerAdapter'
-import { mmgisRequest, mmgisProvide, mmgisEmit } from '../_shared/adapters/mmgisAPI'
+import { mmgisRequest } from '../_shared/adapters/mmgisAPI'
 
 type ToolVars = { width?: number }
 
@@ -14,7 +14,6 @@ const LayerManagerTool = {
     vars: {} as ToolVars,
     targetId: null as string | null,
     made: false,
-    _cleanups: [] as Array<() => void>,
 
     initialize: async function () {
         // Both handlers are registered by Layers_.fina() during mission load.
@@ -62,16 +61,6 @@ const LayerManagerTool = {
         _root.render(<MMGISLayerManagerAdapter />)
         this.made = true
 
-        this._cleanups.push(
-            mmgisProvide('plugin:layermanager:refresh', () => {
-                // Refresh is owned by the React adapter via its own event subscriptions;
-                // re-emit the canonical event so the adapter picks it up.
-                mmgisEmit('layer:refreshStatusChange')
-                return true
-            }),
-        )
-
-        mmgisEmit('plugin:layermanager:ready', { timestamp: Date.now() })
     },
 
     destroy: function () {
@@ -79,8 +68,6 @@ const LayerManagerTool = {
             _root.unmount()
             _root = null
         }
-        this._cleanups.forEach((cleanup) => cleanup())
-        this._cleanups = []
         this.targetId = null
         this.made = false
     },

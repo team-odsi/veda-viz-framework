@@ -174,14 +174,14 @@ describe('layer reads answer with a copy', () => {
         expect(providers['layers:getConfig'](ALPHA).url).toBe('updated.tif')
         expect(emitted).toContainEqual([
             'layers:configChanged',
-            { layerName: ALPHA, keys: ['url'] },
+            { layerId: ALPHA, layerName: ALPHA, keys: ['url'] },
         ])
     })
 
-    test('layer:listedChange carries a copy of the listed map', () => {
+    test('layers:listedSetChanged carries a copy of the listed map', () => {
         providers['layers:setListed']({ updates: { [ALPHA]: false } })
 
-        const [, payload] = emitted.find(([event]) => event === 'layer:listedChange')
+        const [, payload] = emitted.find(([event]) => event === 'layers:listedSetChanged')
         expect(payload.listed).toEqual({ [ALPHA]: false, [BRAVO]: false })
         expect(payload.listed).not.toBe(L_.layers.listed)
 

@@ -121,16 +121,16 @@ describe('layers:setRun', () => {
 
     test('pins a listed run, derives the window, and announces both ways', async () => {
         const layer = forecastLayer(false)
-        expect(await providers['layers:setRun']({ layerUUID: 'fc', run: OLDER })).toBe(true)
+        expect(await providers['layers:setRun']({ layerId: 'fc', run: OLDER })).toBe(true)
 
         expect(layer.time.runs.selected).toBe(OLDER)
         expect(layer.time.dataStartTime).toBe('2026-09-21T07:00:00Z')
         expect(layer.time.dataEndTime).toBe('2026-09-24T06:00:00Z')
         expect(emits).toEqual([
-            { event: 'layers:configChanged', payload: { layerName: 'fc', keys: ['time'] } },
+            { event: 'layers:configChanged', payload: { layerId: 'fc', layerName: 'fc', keys: ['time'] } },
             {
-                event: 'layer:runChange',
-                payload: { layerName: 'fc', run: OLDER, start: '2026-09-21T07:00:00Z', end: '2026-09-24T06:00:00Z' },
+                event: 'layers:runChanged',
+                payload: { layerId: 'fc', run: OLDER, start: '2026-09-21T07:00:00Z', end: '2026-09-24T06:00:00Z' },
             },
         ])
     })

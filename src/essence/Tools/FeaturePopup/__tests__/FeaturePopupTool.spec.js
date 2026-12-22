@@ -246,7 +246,7 @@ describe('anchoring to the exact position in properties', () => {
     test('an exact anchor is never re-anchored', async () => {
         const feature = exactFeature({ site: { lat: 2 }, lon: 2 })
         await click({ feature, layerId: EXACT_LAYER, latlng: { lat: 2, lng: 2 } })
-        await fire('layer:viewportLoaded', { layerName: EXACT_LAYER })
+        await fire('layers:viewportLoaded', { layerId: EXACT_LAYER })
         expect(calls('map:queryRenderedFeatures')).toHaveLength(0)
     })
 })
@@ -274,7 +274,7 @@ describe('re-anchoring as the map moves', () => {
     // The clicked layer reporting its tiles loaded for a view at zoom `z`.
     const zoomTo = (z) => {
         zoom = z
-        return fire('layer:viewportLoaded', { layerName: LAYER })
+        return fire('layers:viewportLoaded', { layerId: LAYER })
     }
     // Clicked at zoom 6, as a point read from a coarse tile.
     const clickPoint = () =>
@@ -303,7 +303,7 @@ describe('re-anchoring as the map moves', () => {
         await clickPoint()
         found(finer)
         zoom = 15
-        await fire('layer:viewportLoaded', { layerName: 'lyr-elsewhere' })
+        await fire('layers:viewportLoaded', { layerId: 'lyr-elsewhere' })
         await zoomTo(6)
         await zoomTo(4)
         expect(calls('map:queryRenderedFeatures')).toHaveLength(0)

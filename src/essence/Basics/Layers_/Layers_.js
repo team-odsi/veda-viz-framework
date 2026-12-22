@@ -193,6 +193,13 @@ async function restyleColorByLayer(uuid) {
     }
 }
 
+/** The layer a request names, by id or display name. `layerUUID` is an accepted spelling. */
+const uuidFrom = (request) => L_.asLayerUUID(request?.layerId ?? request?.layerUUID)
+
+/** Tell the bus about one layer. `layerName` repeats the id for listeners that read it. */
+const announceLayer = (event, layerId, details) =>
+    window.mmgisAPI?.emit?.(event, { layerId, layerName: layerId, ...details })
+
 /**
  * Change a layer's colormap ramp, its bounds, or both, and repaint it. A vector
  * layer coloured by a colormap `colorBy` setting has the setting rewritten and
@@ -235,10 +242,7 @@ async function setLayerColormap(uuid, { colormap, min, max } = {}) {
         }
         if (hasRange) Object.assign(colorBy, { min, max })
         layerObj.style = { ...layerObj.style, colorBy }
-        window.mmgisAPI?.emit?.('layers:configChanged', {
-            layerName: uuid,
-            keys: ['style'],
-        })
+        announceLayer('layers:configChanged', uuid, { keys: ['style'] })
         await restyleColorByLayer(uuid)
         return true
     }
@@ -249,10 +253,7 @@ async function setLayerColormap(uuid, { colormap, min, max } = {}) {
     if (hasRamp) updates.currentCogColormap = colormap
     if (hasRange) Object.assign(updates, { currentCogMin: min, currentCogMax: max })
     Object.assign(layerObj, updates)
-    window.mmgisAPI?.emit?.('layers:configChanged', {
-        layerName: uuid,
-        keys: Object.keys(updates),
-    })
+    announceLayer('layers:configChanged', uuid, { keys: Object.keys(updates) })
     await refreshTileLayer(uuid)
     return true
 }
@@ -282,7 +283,7 @@ async function resetLayerColormap(uuid) {
         keys.forEach((key) => delete layerObj[key])
     }
 
-    window.mmgisAPI?.emit?.('layers:configChanged', { layerName: uuid, keys })
+    announceLayer('layers:configChanged', uuid, { keys })
     await refreshTileLayer(uuid)
     return true
 }
@@ -728,28 +729,24 @@ const L_ = {
                     const uuid = L_.asLayerUUID(layerUUID)
                     return L_.layers.opacity[uuid] ?? 1
                 }),
-                window.mmgisAPI.provide('layers:setOpacity', ({ layerUUID, opacity }) => {
-                    const uuid = L_.asLayerUUID(layerUUID)
+                window.mmgisAPI.provide('layers:setOpacity', ({ opacity, ...layer }) => {
+                    const uuid = uuidFrom(layer)
                     if (L_.layers.data[uuid]) {
-                        L_.layers.opacity[uuid] = opacity
                         L_.setLayerOpacity(uuid, opacity)
                         return true
                     }
                     return false
                 }),
-                window.mmgisAPI.provide('layers:refresh', async ({ layerUUID, options }) => {
-                    const uuid = L_.asLayerUUID(layerUUID)
+                window.mmgisAPI.provide('layers:refresh', async ({ options, ...layer }) => {
+                    const uuid = uuidFrom(layer)
                     return refreshTileLayer(uuid, options)
                 }),
-                window.mmgisAPI.provide('layers:updateConfig', ({ layerUUID, updates }) => {
-                    const uuid = L_.asLayerUUID(layerUUID)
+                window.mmgisAPI.provide('layers:updateConfig', ({ updates, ...layer }) => {
+                    const uuid = uuidFrom(layer)
                     const layerConfig = L_.layers.data[uuid]
                     if (layerConfig && updates && typeof updates === 'object') {
                         Object.assign(layerConfig, updates)
-                        window.mmgisAPI.emit('layers:configChanged', {
-                            layerName: uuid,
-                            keys: Object.keys(updates),
-                        })
+                        announceLayer('layers:configChanged', uuid, { keys: Object.keys(updates) })
                         return true
                     }
                     return false
@@ -830,18 +827,15 @@ const L_ = {
                 // current time; reloadLayer asks the coverage gate before it
                 // requests anything, hiding or restoring the layer to match.
                 window.mmgisAPI.provide('layers:setRun', async (payload) => {
-                    const uuid = L_.asLayerUUID(payload?.layerUUID)
+                    const uuid = uuidFrom(payload)
                     const layer = uuid == null ? null : L_.layers.data[uuid]
                     if (!layer?.time?.runs || typeof payload?.run !== 'string')
                         return false
                     if (!applyRunSelection(layer.time, payload.run)) return false
                     await reloadRepinnedLayer(layer)
-                    window.mmgisAPI.emit('layers:configChanged', {
-                        layerName: uuid,
-                        keys: ['time'],
-                    })
-                    window.mmgisAPI.emit('layer:runChange', {
-                        layerName: uuid,
+                    announceLayer('layers:configChanged', uuid, { keys: ['time'] })
+                    window.mmgisAPI.emit('layers:runChanged', {
+                        layerId: uuid,
                         run: payload.run,
                         start: layer.time.dataStartTime,
                         end: layer.time.dataEndTime,
@@ -899,8 +893,8 @@ const L_ = {
                 // fallback ramp a layer would paint with.
                 window.mmgisAPI.provide(
                     'layers:getColormapColors',
-                    ({ layerUUID, colormap } = {}) => {
-                        const uuid = L_.asLayerUUID(layerUUID)
+                    ({ colormap, ...layer } = {}) => {
+                        const uuid = uuidFrom(layer)
                         const layerObj =
                             uuid == null ? null : L_.layers.data[uuid]
                         return layerObj
@@ -912,8 +906,8 @@ const L_ = {
                 // setLayerColormap.
                 window.mmgisAPI.provide(
                     'layers:setColormap',
-                    ({ layerUUID, colormap, min, max } = {}) => {
-                        const uuid = L_.asLayerUUID(layerUUID)
+                    ({ colormap, min, max, ...layer } = {}) => {
+                        const uuid = uuidFrom(layer)
                         return uuid == null
                             ? false
                             : setLayerColormap(uuid, { colormap, min, max })
@@ -947,7 +941,7 @@ const L_ = {
                         if (isListed !== false) delete L_.layers.listed[uuid]
                         else L_.layers.listed[uuid] = false
                     })
-                    window.mmgisAPI.emit('layer:listedChange', {
+                    window.mmgisAPI.emit('layers:listedSetChanged', {
                         listed: detached(L_.layers.listed),
                     })
                     return true
@@ -2769,12 +2763,7 @@ const L_ = {
         if (prev && prev.status === 'ok' && status === 'error') return
         if (prev && prev.status === status && prev.message === message) return
         L_.layers.loadStatus[name] = { status, message }
-        if (window.mmgisAPI)
-            window.mmgisAPI.emit('layers:loadStatusChanged', {
-                layerName: name,
-                status,
-                message,
-            })
+        announceLayer('layers:loadStatusChanged', name, { status, message })
     },
     // A layer's data-coverage record. Always stored — the request handler
     // serves the freshest window — but announced only when the verdict or
@@ -2785,11 +2774,7 @@ const L_ = {
         const prev = L_.layers.dataCoverage[name]
         L_.layers.dataCoverage[name] = record
         if (isSameCoverage(prev, record)) return
-        if (window.mmgisAPI)
-            window.mmgisAPI.emit('layers:dataCoverageChanged', {
-                layerName: name,
-                ...record,
-            })
+        announceLayer('layers:dataCoverageChanged', name, record)
     },
     // Evaluates a layer at the current time, records the result, and answers
     // whether the layer may show. Asked only where the engine is then told
@@ -2805,6 +2790,27 @@ const L_ = {
     },
     setLayerOpacity: function (name, newOpacity) {
         newOpacity = parseFloat(newOpacity)
+        // Recorded first: the registry is the sole source of truth for a
+        // layer's opacity (getLayerOpacity reads it, and layer creation seeds
+        // itself from it), so it holds whatever happens while painting.
+        const previousOpacity = parseFloat(L_.layers.opacity[name] ?? 1)
+        L_.layers.opacity[name] = newOpacity
+        try {
+            L_.paintLayerOpacity(name, newOpacity)
+        } finally {
+            // Announced last, so that a listener that sets the opacity again
+            // is not painted over. Building or refreshing a layer sets the
+            // opacity it already has, which is no change.
+            if (Number.isFinite(newOpacity) && newOpacity !== previousOpacity) {
+                window.mmgisAPI?.emit?.('layers:opacityChanged', {
+                    layerId: name,
+                    opacity: newOpacity,
+                })
+            }
+        }
+    },
+    /** Show a layer at an opacity. setLayerOpacity is what changes it. */
+    paintLayerOpacity: function (name, newOpacity) {
         // LithoSphere is not a map engine; the globe keeps its own path.
         if (L_.Globe_) L_.Globe_.litho.setLayerOpacity(name, newOpacity)
 
@@ -2817,13 +2823,6 @@ const L_ = {
             L_.layers.data[name]?.style?.fillOpacity != null
                 ? parseFloat(L_.layers.data[name].style.fillOpacity)
                 : 1
-
-        // Recorded first: the registry is the sole source of truth for a
-        // layer's opacity (getLayerOpacity reads it, and layer creation seeds
-        // itself from it). If an attachment below throws, a write down here
-        // would be skipped along with the marker pass and the layer would come
-        // back at the wrong opacity.
-        L_.layers.opacity[name] = newOpacity
 
         // An MMGIS layer is a compound — main layer plus attachment
         // decorations. The caller iterates the parts and asks the engine once
@@ -4584,10 +4583,7 @@ const L_ = {
         if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) return null
         const ids = L_.getGroupLayerIds(groupId)
         if (ids == null) return null
-        ids.forEach((id) => {
-            L_.layers.opacity[id] = opacity
-            L_.setLayerOpacity(id, opacity)
-        })
+        ids.forEach((id) => L_.setLayerOpacity(id, opacity))
         return ids
     },
     expandLayersToArray: function (layer) {

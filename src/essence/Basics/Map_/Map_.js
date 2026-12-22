@@ -2022,8 +2022,8 @@ function makeVectorTileLayer(layerObj, mapContext = null) {
                 // in it has loaded, so features read then carry this zoom's
                 // precision rather than a coarser parent tile's.
                 onViewportLoad: () =>
-                    window.mmgisAPI?.emit('layer:viewportLoaded', {
-                        layerName: layerObj.name,
+                    window.mmgisAPI?.emit('layers:viewportLoaded', {
+                        layerId: layerObj.name,
                     }),
                 onHover: (info) => {
                     const properties = info?.object?.properties

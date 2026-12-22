@@ -94,6 +94,10 @@ beforeEach(() => {
             return handlers[name]()
         },
         hasHandler: (name: string) => name in handlers,
+        provide: (name: string, handler: () => unknown) => {
+            handlers[name] = handler
+            return () => delete handlers[name]
+        },
         on: (event: string, handler: (payload?: unknown) => void) => {
             if (!listeners.has(event)) listeners.set(event, new Set())
             listeners.get(event)!.add(handler)
@@ -120,9 +124,9 @@ const emit = (event: string, payload?: unknown) =>
         ;(window as any).mmgisAPI.emit(event, payload)
     })
 
-const announce = (layerName: string, flag: boolean) => {
-    outOfRange[layerName] = flag
-    return emit(EVENT, { layerName, outOfDataRange: flag })
+const announce = (layerId: string, flag: boolean) => {
+    outOfRange[layerId] = flag
+    return emit(EVENT, { layerId, outOfDataRange: flag })
 }
 
 const flagged = () =>
@@ -194,7 +198,7 @@ describe('MMGISLayerManagerAdapter filtered-out layers', () => {
         expect(hideButton()?.getAttribute('title')).toBe('Switch off: Sparse, Continuous')
 
         listed = {}
-        await emit('layer:listedChange')
+        await emit('layers:listedSetChanged')
         await settle()
         expect(hideButton()).toBeNull()
     })
@@ -258,7 +262,7 @@ describe('MMGISLayerManagerAdapter model runs', () => {
         await act(async () => {
             older.click()
         })
-        expect(runRequests).toEqual([{ layerUUID: FORECAST, run: OLDER }])
+        expect(runRequests).toEqual([{ layerId: FORECAST, run: OLDER }])
         expect(configWrites).toEqual([])
     })
 
@@ -268,7 +272,7 @@ describe('MMGISLayerManagerAdapter model runs', () => {
         await mountAdapter()
         await pickOlder()
         await settle()
-        expect(runRequests).toEqual([{ layerUUID: FORECAST, run: OLDER }])
+        expect(runRequests).toEqual([{ layerId: FORECAST, run: OLDER }])
         expect(await pinnedRun()).toBe(NEWEST)
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('refused run'))
         expect(configWrites).toEqual([])
@@ -293,7 +297,7 @@ describe('MMGISLayerManagerAdapter model runs', () => {
     test('follows a run change core announces', async () => {
         await mountAdapter()
         runsAnswer[FORECAST] = { ...runsAnswer[FORECAST], selected: OLDER }
-        await emit('layer:runChange', { layerName: FORECAST, run: OLDER })
+        await emit('layers:runChanged', { layerId: FORECAST, run: OLDER })
         await settle()
         const [, older] = await openRuns()
         expect(checkedRun()).toBe(older)
@@ -316,7 +320,7 @@ describe('MMGISLayerManagerAdapter model runs', () => {
         // and then waits on the layers; the clock moves meanwhile.
         let release!: () => void
         gate = new Promise((resolve) => (release = resolve))
-        await emit('layer:runChange', { layerName: FORECAST, run: OLDER })
+        await emit('layers:runChanged', { layerId: FORECAST, run: OLDER })
         runsAnswer = { [FORECAST]: { ...runsAnswer[FORECAST], lead: 30 } }
         await emit('time:changed', { currentTime: '2026-09-22T18:00:00Z' })
         await settle()
@@ -420,7 +424,7 @@ describe('MMGISLayerManagerAdapter groups', () => {
         expect(groupTitles()).toEqual(['Air Quality'])
 
         listed = { [SPARSE]: false }
-        await emit('layer:listedChange')
+        await emit('layers:listedSetChanged')
         await settle()
         expect(groupTitles()).toEqual([])
         expect(titlesIn()).toEqual(['Continuous'])
@@ -480,10 +484,31 @@ describe('MMGISLayerManagerAdapter groups', () => {
             const api = (window as any).mmgisAPI
             api.emit('layer:visibilityChange', { layerName: SPARSE, visible: false })
             api.emit('layer:visibilityChange', { layerName: CONTINUOUS, visible: false })
-            api.emit('layer:opacityChange', { layerName: SPARSE, opacity: 0.5 })
+            api.emit('layers:opacityChanged', { layerId: SPARSE, opacity: 0.5 })
         })
         await settle()
         expect(configReads - before).toBe(perRefresh)
+    })
+
+    test('plugin:layermanager:refresh reads the layers again', async () => {
+        await mountAdapter()
+        const before = configReads
+        let answer: unknown
+        await act(async () => {
+            answer = await (window as any).mmgisAPI.request('plugin:layermanager:refresh')
+        })
+        expect(answer).toBe(true)
+        expect(configReads).toBe(before + 1)
+    })
+
+    test('says once that it is ready, when a refresh can already be asked for', async () => {
+        const askable: boolean[] = []
+        const api = (window as any).mmgisAPI
+        api.on('plugin:layermanager:ready', () =>
+            askable.push(api.hasHandler('plugin:layermanager:refresh')),
+        )
+        await mountAdapter()
+        expect(askable).toEqual([true])
     })
 
     test('a refresh reads the layer configs once', async () => {

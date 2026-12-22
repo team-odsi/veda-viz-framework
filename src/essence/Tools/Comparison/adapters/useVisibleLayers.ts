@@ -16,8 +16,8 @@ export type VisibleLayers = {
 /**
  * Returns the currently-visible layers as dropdown options and keeps them in
  * sync with the map. Waits for the `layers:getAllConfigs` handler (registered
- * asynchronously during mission load) before the first read, then refreshes on
- * layer visibility / status changes.
+ * asynchronously during mission load) before the first read, then refreshes when
+ * a layer is switched on or off, added or removed.
  */
 export const useVisibleLayers = (): VisibleLayers => {
     const [state, setState] = useState<VisibleLayers>({
@@ -38,7 +38,7 @@ export const useVisibleLayers = (): VisibleLayers => {
     useEffect(() => {
         const cleanups = [
             mmgisOn('layer:visibilityChange', refresh),
-            mmgisOn('layer:refreshStatusChange', refresh),
+            mmgisOn('layers:listChanged', refresh),
         ]
         return () => cleanups.forEach((off) => off())
     }, [refresh])

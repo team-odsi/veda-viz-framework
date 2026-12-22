@@ -307,13 +307,6 @@ const MyPluginTool = {
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `layer:cogColormapChange` | `{ layerName: LayerId, colormap: string }` | A layer's colormap was changed in the Layer Manager panel |
-| `layer:cogRescaleChange` | `{ layerName: LayerId, min: number, max: number }` | A layer's color range was changed in the Layer Manager panel |
-| `layer:listedChange` | `{ listed: Record<string, boolean> }` | The layers shown in layer lists changed. `listed` holds `false` for each hidden layer; one that is absent is shown |
-| `layer:opacityChange` | `{ layerName: LayerId, opacity: number }` | A layer's opacity was changed in the Layer Manager panel |
-| `layer:refreshStatusChange` | none | Asks panels that list layers to read them again |
-| `layer:runChange` | `{ layerName: LayerId, run: string, start?: DateTime \| null, end?: DateTime \| null }` | A layer was pinned to another model run, whose data covers `start` to `end` |
-| `layer:viewportLoaded` | `{ layerName: LayerId }` | deck.gl only. Fired when every tile a vector tile layer draws for the view has loaded, each time that set of tiles changes. Until then the map may draw coarser parent tiles in their place, whose positions are less precise |
 | `layer:visibilityChange` | `{ layerName: LayerId, visible: boolean, layer?: any }` | Bundled plugins only. A layer was switched on or off in the Layers or Layer Manager panel. Only the Layers panel sends `layer`, the live layer object |
 
 <!-- /bus -->
@@ -322,11 +315,15 @@ const MyPluginTool = {
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `layers:configChanged` | `{ layerName: LayerId, keys: string[] }` | A layer's configuration changed. `keys` names the settings that did |
-| `layers:dataCoverageChanged` | `{ layerName: LayerId, outOfDataRange: boolean, kind: 'continuous' \| 'sparse' \| null, spans: { start: EpochMs, end: EpochMs, at?: EpochMs, unit?: 'year' \| 'month' \| 'day' \| 'hour' }[] \| null, requestedWindow: { start: EpochMs, end: EpochMs } \| null, periodic: boolean }` | Whether a layer has data at the current time changed, or its data coverage did |
+| `layers:configChanged` | `{ layerId: LayerId, layerName: LayerId, keys: string[] }` | A layer's configuration changed. `keys` names the settings that did |
+| `layers:dataCoverageChanged` | `{ layerId: LayerId, layerName: LayerId, outOfDataRange: boolean, kind: 'continuous' \| 'sparse' \| null, spans: { start: EpochMs, end: EpochMs, at?: EpochMs, unit?: 'year' \| 'month' \| 'day' \| 'hour' }[] \| null, requestedWindow: { start: EpochMs, end: EpochMs } \| null, periodic: boolean }` | Whether a layer has data at the current time changed, or its data coverage did |
 | `layers:listChanged` | none | A layer was added, removed or changed while the mission was running |
-| `layers:loadStatusChanged` | `{ layerName: LayerId, status: string, message: string \| null }` | A layer loaded for the first time, or failed before ever loading |
+| `layers:listedSetChanged` | `{ listed: Record<string, boolean> }` | The layers shown in layer lists changed. `listed` holds `false` for each hidden layer; one that is absent is shown |
+| `layers:loadStatusChanged` | `{ layerId: LayerId, layerName: LayerId, status: string, message: string \| null }` | A layer loaded for the first time, or failed before ever loading |
+| `layers:opacityChanged` | `{ layerId: LayerId, opacity: number }` | A layer was set to another opacity, by a panel, a plugin or core |
 | `layers:orderChanged` | `{ order: LayerId[] }` | Fired after the draw order changes: a reorder, or a layer added or removed. `order` lists layer UUIDs top first |
+| `layers:runChanged` | `{ layerId: LayerId, run: string, start?: DateTime \| null, end?: DateTime \| null }` | A layer was pinned to another model run, whose data covers `start` to `end` |
+| `layers:viewportLoaded` | `{ layerId: LayerId }` | deck.gl only. Fired when every tile a vector tile layer draws for the view has loaded, each time that set of tiles changes. Until then the map may draw coarser parent tiles in their place, whose positions are less precise |
 
 <!-- /bus -->
 
@@ -581,7 +578,7 @@ window.mmgisAPI.request('map:showPopup', {
 | `layers:getAllOpacities` | none | `Record<string, number>` | Every layer's opacity, by UUID |
 | `layers:getBounds` | `LayerId \| null` (optional) | `Bounds \| null \| Record<string, Bounds \| null>` | Where a layer sits on the map. Asking for every layer at once is slow. `null` when it is not known |
 | `layers:getCogCapabilities` | `LayerId \| null` (optional) | `CogCapabilities \| null \| Record<string, CogCapabilities \| null>` | Whether a layer has a colormap, can change it, and has had it changed. Every layer when called with none |
-| `layers:getColormapColors` | `{ layerUUID: LayerId, colormap: string }` | `string[] \| null` | One ramp's colors as CSS strings, as the layer's sources define it (bundled ramp first, then its TiTiler); `_r` answers the ramp reversed. `null` for a ramp no source holds |
+| `layers:getColormapColors` | `{ layerId?: LayerId, layerUUID?: LayerId, colormap: string }` | `string[] \| null` | One ramp's colors as CSS strings, as the layer's sources define it (bundled ramp first, then its TiTiler); `_r` answers the ramp reversed. `null` for a ramp no source holds |
 | `layers:getColormaps` | `LayerId` | `string[] \| null` | The colormap ramp names a layer can be offered, forward and `_r`-reversed: its TiTiler's `/colorMaps` list, or the bundled ramps when it has no TiTiler or the list cannot be read. `null` for an unknown layer |
 | `layers:getConfig` | `LayerId` | `object \| null` | Get layer configuration. The answer is a copy: to change a layer, use `layers:updateConfig` |
 | `layers:getDataCoverage` | `LayerId \| null` (optional) | `LayerDataCoverage \| null \| Record<string, LayerDataCoverage \| null>` | Whether a layer has data at the current time, and when it has data. Every layer when called with none |
@@ -596,18 +593,18 @@ window.mmgisAPI.request('map:showPopup', {
 | `layers:getTree` | none | `LayerTreeNode[]` | The configured grouping in config order: each header is `{ kind: 'group', id, children }` and each other layer `{ kind: 'layer', id }`, with ids as layer UUIDs. A header's title, description and `expanded` setting are in its config: see `layers:getConfig` |
 | `layers:getVisible` | none | `Record<string, boolean>` | Get visibility state of all layers. |
 | `layers:isVisible` | `LayerId` | `boolean` | Whether a layer is on |
-| `layers:refresh` | `{ layerUUID: LayerId, options?: object }` | `any` | Redraw a layer with its current configuration. `false` when it cannot be refreshed |
+| `layers:refresh` | `{ layerId?: LayerId, layerUUID?: LayerId, options?: object }` | `any` | Redraw a layer with its current configuration. `false` when it cannot be refreshed |
 | `layers:removeLayer` | `LayerId` | `boolean` | Remove a layer for this session. `false` for an unknown layer |
 | `layers:resetColormap` | `LayerId` | `boolean` | Put a layer's ramp and bounds back to the ones it was configured with, undoing every `layers:setColormap`, and repaint it. A raster's runtime colormap fields are cleared, so a raster configured without a range paints without one again. `true` also for a layer already painting as configured; `false` for an unknown layer or one whose colormap cannot change |
-| `layers:setColormap` | `{ layerUUID: LayerId, colormap?: string \| null, min?: number \| null, max?: number \| null }` | `boolean` | Change a layer's ramp (`_r` for reversed), its bounds, or both, and repaint it. A raster takes them as its runtime colormap fields; a vector layer coloured by a colormap `style.colorBy` takes them into that setting. `false`, changing nothing, for a layer whose colormap cannot change, a ramp not in its `layers:getColormaps` list, an empty change, or a `min`/`max` that is not two numbers with `min < max` (sent with a ramp, the ramp is refused too) |
+| `layers:setColormap` | `{ layerId?: LayerId, layerUUID?: LayerId, colormap?: string \| null, min?: number \| null, max?: number \| null }` | `boolean` | Change a layer's ramp (`_r` for reversed), its bounds, or both, and repaint it. A raster takes them as its runtime colormap fields; a vector layer coloured by a colormap `style.colorBy` takes them into that setting. `false`, changing nothing, for a layer whose colormap cannot change, a ramp not in its `layers:getColormaps` list, an empty change, or a `min`/`max` that is not two numbers with `min < max` (sent with a ramp, the ramp is refused too) |
 | `layers:setGroupOpacity` | `{ groupId: LayerId, opacity: number }` | `LayerId[] \| null` | Set one opacity in [0, 1] on every layer in a group, nested groups included. Returns the layer UUIDs set, or `null` for an unknown group or an opacity outside [0, 1] |
 | `layers:setListed` | `{ updates: Record<string, boolean>, source?: string }` | `boolean` | Show or hide layers in layer lists, without switching them on or off |
-| `layers:setOpacity` | `{ layerUUID: LayerId, opacity: number }` | `boolean` | Set a layer's opacity. `false` for an unknown layer |
+| `layers:setOpacity` | `{ layerId?: LayerId, layerUUID?: LayerId, opacity: number }` | `boolean` | Set a layer's opacity. `false` for an unknown layer |
 | `layers:setOrder` | `{ order: LayerId[] }` | `boolean` | Apply a full permutation of the draw order (UUIDs, or display names where the name is unique). Returns `false` and changes nothing if `order` is not an array or a layer is missing, unknown, or repeated. Each group from `layers:getTree` draws as one block: an order that splits a group is applied with the group placed where its top-most layer was asked to go, its layers in their requested order, so read `layers:getOrder` or `layers:orderChanged` for the order applied. Also returns `false` and changes nothing when placing the split groups that way leaves the order as it already stands; sending the current order itself returns `true`. On Leaflet, vectors always draw above rasters whatever the order says |
-| `layers:setRun` | `{ layerUUID: LayerId, run: string }` | `boolean` | Pin a layer to one of its model runs. `false` when it does not offer that run |
+| `layers:setRun` | `{ layerId?: LayerId, layerUUID?: LayerId, run: string }` | `boolean` | Pin a layer to one of its model runs. `false` when it does not offer that run |
 | `layers:toggle` | `LayerId` | `boolean \| null` | Toggle layer visibility |
 | `layers:toggleGroup` | `LayerId` | `{ visible: boolean, changed: LayerId[] } \| null` | Switch a whole group, nested groups included. When any of its layers is on, turns them all off; otherwise turns every layer on. `changed` lists the layer UUIDs whose visibility changed. `null` for an unknown group |
-| `layers:updateConfig` | `{ layerUUID: LayerId, updates: object }` | `boolean` | Change settings in a layer's configuration for this session. Call `layers:refresh` to redraw it |
+| `layers:updateConfig` | `{ layerId?: LayerId, layerUUID?: LayerId, updates: object }` | `boolean` | Change settings in a layer's configuration for this session. Call `layers:refresh` to redraw it |
 
 <!-- /bus -->
 
@@ -1217,3 +1214,25 @@ const zoom = await window.mmgisAPI.request('map:getZoom')
 ## Backward Compatibility
 
 The legacy patterns (`L_.subscribe*`, `document.addEventListener`, `Map_.map.*`) continue to work alongside the new Event Bus API. Both systems emit events in parallel during the transition period.
+
+### Old Names
+
+These names still work. A listener under an old name receives the payload that name had, and emitting one reaches listeners of the current name. The browser console says so once for each old name in use.
+
+A listener of `*` hears current names only.
+
+`layer:refreshStatusChange` asked panels to read their layers again. Emitting it still refreshes Layer Manager. Other panels follow `layers:listChanged`. A listener of the old name does not hear plugins that send the request `plugin:layermanager:refresh`.
+
+Two names are gone: `layer:cogColormapChange` and `layer:cogRescaleChange`. Listen to `layers:configChanged` instead.
+
+<!-- bus:old-names -->
+
+| Old name | Current name |
+|----------|--------------|
+| `layer:listedChange` | `layers:listedSetChanged` |
+| `layer:opacityChange` | `layers:opacityChanged` |
+| `layer:refreshStatusChange` | `plugin:layermanager:refresh` |
+| `layer:runChange` | `layers:runChanged` |
+| `layer:viewportLoaded` | `layers:viewportLoaded` |
+
+<!-- /bus -->

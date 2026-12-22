@@ -227,7 +227,7 @@ state and everything downstream re-renders reactively:
 LayerFilter                     core (Layers_.js)              LayerManager
     │  layers:setListed({updates})  │                               │
     ├──────────────────────────────>│  L_.layers.listed[uuid]=false │
-    │                               ├── emit layer:listedChange ───>│
+    │                               ├── emit listedSetChanged ─────>│
     │                               │                               ├─ re-fetch, skip
     │                               │<── layers:getListed ──────────┤  listed === false
 ```
@@ -251,7 +251,7 @@ LayerFilter                     core (Layers_.js)              LayerManager
   omit the flag. Making it explicit (rather than "the rail must not emit its
   default", enforced by a comment) means a replacement rail can't silently
   reintroduce boot-time narrowing.
-- Event name `layer:listedChange` (singular family) is **deliberate** —
+- Event name `layers:listedSetChanged` is **deliberate** —
   chosen to stay visually distinct from the existing `layers:listChanged`
   (layer add/remove), which a plural `layers:listedChanged` would collide
   with at a glance.

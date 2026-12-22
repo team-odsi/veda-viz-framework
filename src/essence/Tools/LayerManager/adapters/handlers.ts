@@ -58,15 +58,12 @@ export const hideFilteredOutLayers = async (): Promise<void> => {
 // A pick is one request; core pins the run, redraws, and moves the clock.
 // False means core refused the run: unknown layer, no runs, or not listed.
 export const selectRun = async (layerId: string, run: string): Promise<boolean> => {
-    const pinned = await mmgisRequest<boolean>('layers:setRun', { layerUUID: layerId, run })
+    const pinned = await mmgisRequest<boolean>('layers:setRun', { layerId, run })
     return pinned === true
 }
 
 export const setOpacity = async (layerId: string, opacity: number): Promise<void> => {
-    const success = await mmgisRequest<boolean>('layers:setOpacity', { layerUUID: layerId, opacity })
-    if (success) {
-        mmgisEmit('layer:opacityChange', { layerName: layerId, opacity })
-    }
+    await mmgisRequest<boolean>('layers:setOpacity', { layerId, opacity })
 }
 
 /**
@@ -89,12 +86,9 @@ export const toggleGroupVisibility = async (groupId: string, refresh: Refresh): 
     }
 }
 
-/** Sets one opacity on every layer in a group, announcing each layer set. */
+/** Sets one opacity on every layer in a group. Core announces each change. */
 export const setGroupOpacity = async (groupId: string, opacity: number): Promise<void> => {
-    const changed = await mmgisSetLayerGroupOpacity(groupId, opacity)
-    for (const layerName of changed ?? []) {
-        mmgisEmit('layer:opacityChange', { layerName, opacity })
-    }
+    await mmgisSetLayerGroupOpacity(groupId, opacity)
 }
 
 /**
@@ -203,7 +197,6 @@ export const showAddLayer = (): void => {
 // layer's colour setting) and refuses one the layer cannot take.
 export const setColormap = async (layerId: string, colormap: string, refresh: Refresh): Promise<void> => {
     if (!(await mmgisSetLayerColormap(layerId, { colormap }))) return
-    mmgisEmit('layer:cogColormapChange', { layerName: layerId, colormap })
     await refresh()
 }
 
@@ -214,7 +207,6 @@ export const setRescale = async (
     refresh: Refresh,
 ): Promise<void> => {
     if (!(await mmgisSetLayerColormap(layerId, { min, max }))) return
-    mmgisEmit('layer:cogRescaleChange', { layerName: layerId, min, max })
     await refresh()
 }
 
