@@ -4,6 +4,7 @@ import {
     mmgisRequest,
     mmgisOn,
     mmgisEmit,
+    mmgisSetTimeWindow,
     mmgisGetLayerConfigs,
     mmgisGetVisibleLayers,
     mmgisIsTimeEnabled,
@@ -46,7 +47,7 @@ import { useTimelineZoom } from './lib/hooks/useTimelineZoom'
 import type { ViewWindow } from './lib/utils/zoomWindow'
 import './Timeline.css'
 
-/** The wire shape of both 'time:changeRequested' and 'time:changed'. */
+/** The wire shape of both 'time:setWindow' and 'time:changed'. */
 interface TimePayload {
     startTime: string
     endTime: string
@@ -180,7 +181,7 @@ export const TimelineAdapter: React.FC = () => {
             currentTime: next.toISOString(),
         }
         lastRequestedRef.current = payload
-        mmgisEmit('time:changeRequested', payload)
+        mmgisSetTimeWindow(payload)
     }, [])
 
     /** Moves the scrubber and asks core to commit the same instant. */

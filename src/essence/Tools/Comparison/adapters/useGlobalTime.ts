@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
     mmgisOn,
-    mmgisEmit,
+    mmgisSetTimeWindow,
     mmgisIsTimeEnabled,
     mmgisGetTimeStart,
     mmgisGetTimeEnd,
@@ -163,7 +163,7 @@ export const useGlobalTime = (): GlobalTime => {
             // reporting where the timeline was before it.
             generationRef.current += 1
             setCurrentState((prev) => preserveIdentity(prev, date))
-            mmgisEmit('time:changeRequested', {
+            mmgisSetTimeWindow({
                 startTime: start.toISOString(),
                 endTime: end.toISOString(),
                 currentTime: date.toISOString(),

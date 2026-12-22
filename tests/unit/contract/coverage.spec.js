@@ -46,11 +46,9 @@ describe('channel declarations', () => {
     test('the channels that cannot cross an iframe are exactly these', () => {
         const local = Object.keys(CHANNELS).filter((name) => CHANNELS[name].local)
         expect(local.sort()).toEqual([
-            'feature:active',
             'layer:visibilityChange',
             'map:addOverlay',
             'plugin:info:showFeature',
-            'tool:change',
         ])
     })
 

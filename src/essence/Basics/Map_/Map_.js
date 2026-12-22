@@ -47,6 +47,7 @@ import {
     LeafletAdapter,
     DeckGLAdapter,
 } from '../MapEngines/index'
+import { announceActiveFeature } from './announceActiveFeature'
 import { labelOverlay } from './mapLabel'
 import {
     drawPayload,
@@ -1274,18 +1275,7 @@ function featureDefaultClick(feature, layer, e) {
 
         QueryURL.writeSearchURL([searchStr], layer.options.layerName)
 
-        let _event = new CustomEvent('newActiveFeature', {
-            detail: {
-                activeFeature: L_.activeFeature,
-            },
-        })
-        document.dispatchEvent(_event)
-        // Dual-emit to mmgisAPI Event Bus
-        if (window.mmgisAPI) {
-            window.mmgisAPI.emit('feature:active', {
-                activeFeature: L_.activeFeature,
-            })
-        }
+        announceActiveFeature(L_.activeFeature)
     })
 }
 
@@ -2684,32 +2674,14 @@ function clearOnMapClick(event) {
 
         L_.setActiveFeature(null)
 
-        let _event = new CustomEvent('newActiveFeature', {
-            detail: {
-                activeFeature: null,
-            },
-        })
-        document.dispatchEvent(_event)
-        // Dual-emit to mmgisAPI Event Bus
-        if (window.mmgisAPI) {
-            window.mmgisAPI.emit('feature:active', { activeFeature: null })
-        }
+        announceActiveFeature(null)
         return
     }
     // Skip if there is no actively selected feature
     if (!Map_.activeLayer) {
         L_.setActiveFeature(null)
 
-        let _event = new CustomEvent('newActiveFeature', {
-            detail: {
-                activeFeature: null,
-            },
-        })
-        document.dispatchEvent(_event)
-        // Dual-emit to mmgisAPI Event Bus
-        if (window.mmgisAPI) {
-            window.mmgisAPI.emit('feature:active', { activeFeature: null })
-        }
+        announceActiveFeature(null)
         return
     }
 

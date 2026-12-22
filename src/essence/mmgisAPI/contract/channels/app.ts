@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { command, event, none, type ChannelDef } from '../define'
-import { CommandResult, PanelInfo, PluginInfo } from '../types'
+import { CommandResult, Feature, LayerId, PanelInfo, PluginInfo } from '../types'
 
 export const APP_CHANNELS: Record<string, ChannelDef> = {
     'panels:changed': event({
@@ -18,33 +18,25 @@ export const APP_CHANNELS: Record<string, ChannelDef> = {
             'empty listing when the layout is torn down',
         payload: z.strictObject({ plugins: z.array(PluginInfo) }),
     }),
-    'tool:change': event({
-        doc: 'Fired when the active tool changes',
-        local: true,
-        payload: z.strictObject({ activeTool: z.unknown(), activeToolName: z.string().nullable() }),
+    'tool:changed': event({
+        doc: 'Another tool was opened from the toolbar, or the open one was closed',
+        payload: z.strictObject({ toolName: z.string().nullable() }),
     }),
-    'tool:toggleSeparated': event({
+    'tool:separatedToggled': event({
         doc: 'A tool outside the toolbar was opened or closed',
-        payload: z.strictObject({ toggledToolName: z.string(), visible: z.boolean() }),
+        payload: z.strictObject({ toolName: z.string(), visible: z.boolean() }),
     }),
-    'feature:active': event({
-        doc: 'A feature was selected on the map, or the selection was cleared',
-        local: true,
-        payload: z.strictObject({
-            activeFeature: z
-                .looseObject({
-                    feature: z.unknown(),
-                    layerName: z.string(),
-                    layer: z.unknown(),
-                })
-                .nullable(),
-        }),
+    'feature:activeChanged': event({
+        doc:
+            'A feature was selected on the map, or the selection was cleared, which ' +
+            'leaves both fields null',
+        payload: z.strictObject({ feature: Feature.nullable(), layerId: LayerId.nullable() }),
     }),
     'legend:made': event({
         doc: 'The Legend tool drew its legends',
         payload: z.strictObject({ made: z.literal(true) }),
     }),
-    'websocket:change': event({
+    'websocket:messageReceived': event({
         doc: 'Fired on WebSocket messages',
         payload: z.strictObject({
             layer: z.string().nullable(),

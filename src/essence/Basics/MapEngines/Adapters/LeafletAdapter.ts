@@ -1452,7 +1452,7 @@ export default class LeafletAdapter implements IMapEngine<any, any, any>, IMapEn
         // click pipeline. This is Leaflet's canonical "popup absorbs clicks"
         // primitive — equivalent to L.DomEvent.disableClickPropagation. Without
         // it, clicking a tooltip button bubbles to the map, re-fires
-        // feature:active, and AOI re-renders the tooltip — which masks the
+        // map:featureClick, and AOI re-renders the tooltip — which masks the
         // dismiss and looks like "nothing happened".
         const Lib = (L as any)
         if (Lib?.DomEvent?.disableClickPropagation) {

@@ -1,6 +1,6 @@
 # Plugin Bus Contract
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
 - **Deciders**: MMGIS Core Team
 - **Tags**: plugins, event-bus, contract, wiring, marketplace
@@ -32,9 +32,9 @@ exist, what they carry, or how two plugins that do not know each other are put t
 
 That has led to these problems:
 
-- Many channels are not in the reference, and some documented payloads are wrong. The docs said
-  `tool:change` carries `toolName`; the code sends `activeToolName`.
-- Names follow no rule. Both `layer:` and `layers:` are used, and `layerName` often holds a UUID.
+- Many channels were not in the reference, and some documented payloads were wrong. The docs said
+  `tool:change` carried `toolName`; the code sent `activeToolName`.
+- Names followed no rule. Both `layer:` and `layers:` were used, and `layerName` often held a UUID.
 - Plugins emit names that belong to core or to another plugin. A listener cannot tell who is
   responsible for a message.
 - Some messages carry live objects or functions. Those cannot be sent to an iframe, which is where
@@ -72,9 +72,21 @@ other names. A plugin owns `plugin:<id>:`, where `id` is declared in its `config
 To change something you do not own, send a command to its owner. The owner makes the change and
 announces it, so everyone hears about it whoever asked.
 
-Channels are first declared as they are today, including names and payloads that break these rules.
-Correcting them is separate work, and the old names have to keep working because saved missions can
-contain them.
+A few channels do not follow this yet: `layer:visibilityChange` is still emitted by the panels that
+switch layers, and `plugin:comparison:startWith…` by the plugins that open a comparison. Classic
+tools keep the names they have.
+
+**Names.** Collections are plural (`layers:`) and single things singular (`map:`). A layer is
+identified by `layerId`. Pointer, camera and drawing events on the map (`map:click`, `map:moveend`,
+`map:drawcomplete`) are an exception to the past tense: they keep the names map libraries use.
+
+**Changing a name.** The old name has to keep working, because saved missions and outside pages can
+contain it. The bus holds a table of old names. A listener under an old name receives the payload
+that name had, without any live objects, and the console warns once. An old event that is now a
+command can still be emitted, but its listeners do not hear plugins that request the command. Old
+names have no removal date, so a rename is a lasting cost and should be rare.
+
+**Emitting a command** calls its owner and drops the answer. Buttons in saved missions rely on this.
 
 ### 3. Shared types have names and are checked at run time
 
@@ -207,7 +219,7 @@ whether an input is connected, covers the flows we have.
 | Declarations for core channels, and for plugin events and commands | Built |
 | Checks in development and tests | Built |
 | Generated channel tables and connection page | Built |
-| Consistent names and payloads, with the old names still accepted | Not built |
+| Consistent names and payloads, with the old names still accepted | Built |
 | Core refusing a name used by someone other than its owner | Not built |
 | State channels, including `time:window` | Not built |
 | Plugin inputs and outputs | Not built |
@@ -240,4 +252,4 @@ before they are built in full.
 - The checks see only what runs. A wrong payload on a path that no test or developer reaches goes
   unnoticed.
 - Payloads that a plugin describes in plain text are not checked.
-- Declaring today's names records their inconsistencies until they are corrected.
+- The table of old names only grows.

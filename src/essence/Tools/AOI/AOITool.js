@@ -15,7 +15,7 @@
  *     - getCurrentSelection -> { feature, source } | null
  *
  *   Listens to:
- *     - tool:change                       (core)
+ *     - tool:changed                      (core)
  *     - map:drawstart / drawvertex /
  *       drawcomplete / drawcancel         (engine bus)
  *     - map:featureClick                  (inspect-mode boundary clicks and clicks on the
@@ -190,7 +190,7 @@ const AOITool = {
                 const off = api.on(event, handler)
                 this._cleanups.push(typeof off === 'function' ? off : () => { })
             }
-            subscribe('tool:change',       () => this._clearSelection())
+            subscribe('tool:changed',      () => this._clearSelection())
             subscribe('map:drawstart',     () => this._onDrawStart())
             subscribe('map:drawvertex',    (e) => this._onDrawVertex(e))
             subscribe('map:drawcomplete',  (e) => this._onDrawComplete(e))

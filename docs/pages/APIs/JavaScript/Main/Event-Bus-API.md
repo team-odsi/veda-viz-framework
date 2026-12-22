@@ -57,15 +57,15 @@ function myHandler(data) {
     console.log(data)
 }
 
-window.mmgisAPI.on('tool:change', myHandler)
+window.mmgisAPI.on('tool:changed', myHandler)
 
 // Later
-window.mmgisAPI.off('tool:change', myHandler)
+window.mmgisAPI.off('tool:changed', myHandler)
 ```
 
 ### `mmgisAPI.emit(event, data)`
 
-Emit an event to all subscribers.
+Emit an event to all subscribers. Emitting the name of a command also calls its provider and drops the answer, which is how a button configured in a mission runs one. Use `request` when you need the answer.
 
 **Parameters:**
 - `event` (string): Event name
@@ -339,14 +339,14 @@ window.mmgisAPI.on('layer:visibilityChange', ({ layerName, visible }) => {
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `tool:change` | `{ activeTool: any, activeToolName: string \| null }` | Bundled plugins only. Fired when the active tool changes |
-| `tool:toggleSeparated` | `{ toggledToolName: string, visible: boolean }` | A tool outside the toolbar was opened or closed |
+| `tool:changed` | `{ toolName: string \| null }` | Another tool was opened from the toolbar, or the open one was closed |
+| `tool:separatedToggled` | `{ toolName: string, visible: boolean }` | A tool outside the toolbar was opened or closed |
 
 <!-- /bus -->
 
 ```javascript
-window.mmgisAPI.on('tool:change', ({ activeToolName }) => {
-    console.log(`Active tool: ${activeToolName}`)
+window.mmgisAPI.on('tool:changed', ({ toolName }) => {
+    console.log(`Active tool: ${toolName}`)
 })
 ```
 
@@ -356,15 +356,15 @@ window.mmgisAPI.on('tool:change', ({ activeToolName }) => {
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `feature:active` | `{ activeFeature: { feature: any, layerName: string, layer: any } \| null }` | Bundled plugins only. A feature was selected on the map, or the selection was cleared |
+| `feature:activeChanged` | `{ feature: Feature \| null, layerId: LayerId \| null }` | A feature was selected on the map, or the selection was cleared, which leaves both fields null |
 
 <!-- /bus -->
 
 ```javascript
-window.mmgisAPI.on('feature:active', ({ activeFeature }) => {
+window.mmgisAPI.on('feature:activeChanged', ({ feature, layerId }) => {
     // Null when the selection is cleared.
-    if (activeFeature == null) return
-    console.log(`Selected feature in ${activeFeature.layerName}:`, activeFeature.feature.properties)
+    if (feature == null) return
+    console.log(`Selected feature in ${layerId}:`, feature.properties)
 })
 ```
 
@@ -374,8 +374,7 @@ window.mmgisAPI.on('feature:active', ({ activeFeature }) => {
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `time:changeRequested` | `{ startTime: DateTime \| null, endTime: DateTime \| null, currentTime?: DateTime \| null }` | Emitted by a plugin to ask core to commit a new time window. ISO 8601 strings. Without a `currentTime`, `endTime` is used. Ignored while time is disabled for the mission |
-| `time:changed` | `TimeWindow` | Fired after a time change is committed, carrying the new committed state. Pairs with `time:changeRequested` |
+| `time:changed` | `TimeWindow` | Fired after a time change is committed, carrying the new committed state. Pairs with `time:setWindow` |
 | `time:layersReloaded` | `{ reloadedLayers: string[] }` | Layers were reloaded for a new time |
 
 <!-- /bus -->
@@ -387,7 +386,7 @@ window.mmgisAPI.on('time:changed', ({ startTime, currentTime, endTime }) => {
 
 // Ask core to move the current time. Core commits it and broadcasts the
 // result on 'time:changed' — including back to the plugin that asked.
-window.mmgisAPI.emit('time:changeRequested', {
+await window.mmgisAPI.request('time:setWindow', {
     startTime: '2024-01-01T00:00:00.000Z',
     endTime: '2024-12-31T23:59:59.000Z',
     currentTime: '2024-06-15T12:00:00.000Z'
@@ -463,7 +462,7 @@ has already delivered — the request can resolve after a later event lands.
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `websocket:change` | `{ layer: string \| null, type: string \| null, data: any }` | Fired on WebSocket messages |
+| `websocket:messageReceived` | `{ layer: string \| null, type: string \| null, data: any }` | Fired on WebSocket messages |
 
 <!-- /bus -->
 
@@ -640,6 +639,7 @@ const applied = await window.mmgisAPI.request('layers:setOrder', {
 | `time:getTimeZone` | none | `string` | Name of the zone `time:getCurrentFormatted` and `time:formatTime` write in (`'UTC'`), for labelling the times they return |
 | `time:isEnabled` | none | `boolean` | Whether the mission has time enabled. The getters below return `null` both when time is off and when it is on but not yet seeded |
 | `time:set` | `{ startTime: string \| number, endTime: string \| number, isRelative?: boolean, timeOffset?: string \| number, currentTime?: string \| number \| null, customTimes?: any }` | `boolean` | Set time range. With `isRelative`, the times are offsets from now, in seconds or as `hh:mm:ss` |
+| `time:setWindow` | `{ startTime: DateTime, endTime: DateTime, currentTime?: DateTime \| null }` | `boolean` | Set the time window, as ISO 8601 strings. It is committed, and `time:changed` fired, before the call returns. Without a `currentTime`, `endTime` is used. `false`, changing nothing, while time is disabled for the mission, or for a missing or unreadable time. Use `time:set` for times relative to now |
 
 <!-- /bus -->
 
@@ -979,15 +979,23 @@ Names used in the tables above.
 
 ## Event Naming Conventions
 
-Events and providers follow a namespace:action pattern:
+Channel names follow these rules:
 
-- **Core namespaces**: `map:`, `layer:`, `layers:`, `time:`, `globe:`, `panels:`, `plugins:`, `app:`, `tool:`, `feature:`, `legend:`, `websocket:`
+- An event says what happened, in the past tense: `layers:orderChanged`. Pointer, camera and drawing events on the map keep the names map libraries use, such as `map:click` and `map:moveend`.
+- A command is a verb, or `get…` for a read: `layers:setOrder`, `layers:getOrder`.
+- Collections are plural (`layers:`, `panels:`, `plugins:`) and single things singular (`map:`, `time:`).
+- Payloads are objects holding plain data. A layer is identified by `layerId`, its UUID. A command about one layer needs it, and also accepts `layerUUID` as the field name and a layer's display name as the value.
+- Only the owner of a name emits or provides it. To change something you do not own, send a command.
+
+The first part of a name says who owns it:
+
+- **Core namespaces**: `map:`, `layers:`, `time:`, `globe:`, `panels:`, `plugins:`, `app:`, `tool:`, `feature:`, `legend:`, `websocket:`
 - **Plugin namespaces**: `plugin:pluginName:`
 - **Custom namespaces**: `custom:yourNamespace:`
 
 Examples:
 - `map:getCenter` - Core map provider
-- `layer:visibilityChange` - Core layer event
+- `layers:orderChanged` - Core layer event
 - `plugin:draw:getActiveFeature` - DrawTool plugin provider
 - `custom:analytics:trackEvent` - Custom event for external integration
 
@@ -1191,7 +1199,7 @@ document.addEventListener('toolChange', handler)
 document.removeEventListener('toolChange', handler)
 
 // New pattern
-const unsub = window.mmgisAPI.on('tool:change', handler)
+const unsub = window.mmgisAPI.on('tool:changed', handler)
 unsub() // to unsubscribe
 ```
 
@@ -1225,14 +1233,23 @@ A listener of `*` hears current names only.
 
 Two names are gone: `layer:cogColormapChange` and `layer:cogRescaleChange`. Listen to `layers:configChanged` instead.
 
+`time:changeRequested` is now a command. Emitting it still changes the time. A listener of it does not hear plugins that request `time:setWindow`, so listen to `time:changed` instead.
+
+Listeners of `tool:change` and `feature:active` receive plain data only. The live tool and Leaflet layer are in the `toolChange` and `newActiveFeature` page events.
+
 <!-- bus:old-names -->
 
 | Old name | Current name |
 |----------|--------------|
+| `feature:active` | `feature:activeChanged` |
 | `layer:listedChange` | `layers:listedSetChanged` |
 | `layer:opacityChange` | `layers:opacityChanged` |
 | `layer:refreshStatusChange` | `plugin:layermanager:refresh` |
 | `layer:runChange` | `layers:runChanged` |
 | `layer:viewportLoaded` | `layers:viewportLoaded` |
+| `time:changeRequested` | `time:setWindow` |
+| `tool:change` | `tool:changed` |
+| `tool:toggleSeparated` | `tool:separatedToggled` |
+| `websocket:change` | `websocket:messageReceived` |
 
 <!-- /bus -->

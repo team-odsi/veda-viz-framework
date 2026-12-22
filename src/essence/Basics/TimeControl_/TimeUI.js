@@ -90,7 +90,7 @@ const TimeUI = {
     modeIndex: 0,
     _initialStart: null,
     _initialEnd: null,
-    // Payload of the last emitted time:changeRequested — used to recognize
+    // Payload of the last time:setWindow request — used to recognize
     // the committed echo on time:changed and skip a redundant resync
     _lastEmitted: null,
     // When true, change() updates the UI but does not emit — used while
@@ -105,7 +105,7 @@ const TimeUI = {
 
         // Subscribe to TimeControl events via Event Bus. TimeControl commits
         // all time state itself; this widget only mirrors committed state and
-        // requests changes with time:changeRequested.
+        // requests changes with time:setWindow.
         if (window.mmgisAPI) {
             TimeUI._cleanups.push(
                 window.mmgisAPI.on('time:changed', (data) => {
@@ -1102,7 +1102,7 @@ const TimeUI = {
         TimeUI._initialStart = new Date(L_.TimeControl_.startTime)
         TimeUI._initialEnd = new Date(L_.TimeControl_.endTime)
 
-        // Seed without emitting time:changeRequested: this state is already
+        // Seed without requesting time:setWindow: this state is already
         // committed, and TimeControl.fina() drives the single initial reload.
         TimeUI._suppressChangeEmit = true
 
@@ -3185,13 +3185,9 @@ const TimeUI = {
             // _lastEmitted lets that listener recognize the echo of this
             // request and skip a redundant widget resync.
             TimeUI._lastEmitted = { startTime, endTime, currentTime }
-            if (window.mmgisAPI) {
-                window.mmgisAPI.emit('time:changeRequested', {
-                    startTime,
-                    endTime,
-                    currentTime,
-                })
-            }
+            window.mmgisAPI
+                ?.request('time:setWindow', { startTime, endTime, currentTime })
+                .catch((err) => console.warn('[TimeUI] could not set the time:', err))
         }
         // Update expanded rows if expanded
         if (TimeUI.expanded) {

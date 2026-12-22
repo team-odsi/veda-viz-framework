@@ -115,6 +115,21 @@ export const mmgisEmit = (event: string, payload?: unknown): void => {
     window.mmgisAPI?.emit?.(event, payload)
 }
 
+/**
+ * Ask core to move the time window, as ISO strings. Core has committed it, and
+ * 'time:changed' has been heard, by the time this returns. Without a
+ * `currentTime` core uses the end. Ignored while time is off for the mission.
+ */
+export const mmgisSetTimeWindow = (window: {
+    startTime: string
+    endTime: string
+    currentTime?: string
+}): void => {
+    mmgisRequest('time:setWindow', window).catch((err) =>
+        console.warn('[mmgisAPI] could not set the time window:', err),
+    )
+}
+
 export const mmgisProvide = (name: string, handler: (...args: unknown[]) => unknown): EventCleanup => {
     if (!window.mmgisAPI?.provide) return () => {}
     return window.mmgisAPI.provide(name, handler)

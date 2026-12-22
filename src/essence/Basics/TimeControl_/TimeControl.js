@@ -122,15 +122,25 @@ var TimeControl = {
         _providerCleanups.forEach((cleanup) => cleanup())
         _providerCleanups = []
 
-        // Register bus handlers before any UI or plugin can emit, so a
-        // time:changeRequested is never lost to registration order.
+        // Registered before any UI or plugin can ask, so a request to change
+        // the time is never lost to registration order.
         if (window.mmgisAPI) {
             _providerCleanups = [
-                window.mmgisAPI.on(
-                    'time:changeRequested',
-                    ({ startTime, endTime, currentTime }) => {
-                        if (TimeControl.enabled)
-                            timeInputChange(startTime, endTime, currentTime)
+                // Synchronous: a widget recognizes the 'time:changed' that its
+                // own request causes by hearing it before the call returns.
+                window.mmgisAPI.provide(
+                    'time:setWindow',
+                    ({ startTime, endTime, currentTime } = {}) => {
+                        const isTime = (time) => !isNaN(Date.parse(time))
+                        if (
+                            !TimeControl.enabled ||
+                            !isTime(startTime) ||
+                            !isTime(endTime) ||
+                            (currentTime != null && !isTime(currentTime))
+                        )
+                            return false
+                        timeInputChange(startTime, endTime, currentTime)
+                        return true
                     }
                 ),
                 // Separates "time is off for this mission" from "on but not yet
