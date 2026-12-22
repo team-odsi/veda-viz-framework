@@ -320,7 +320,7 @@ const MyPluginTool = {
 | `layers:listChanged` | none | A layer was added, removed or changed while the mission was running |
 | `layers:listedSetChanged` | `{ listed: Record<string, boolean> }` | The layers shown in layer lists changed. `listed` holds `false` for each hidden layer; one that is absent is shown |
 | `layers:loadStatusChanged` | `{ layerId: LayerId, layerName: LayerId, status: string, message: string \| null }` | A layer loaded for the first time, or failed before ever loading |
-| `layers:opacityChanged` | `{ layerId: LayerId, opacity: number }` | A layer's opacity changed, whatever changed it |
+| `layers:opacityChanged` | `{ layerId: LayerId, opacity: number }` | A layer was set to another opacity, by a panel, a plugin or core |
 | `layers:orderChanged` | `{ order: LayerId[] }` | Fired after the draw order changes: a reorder, or a layer added or removed. `order` lists layer UUIDs top first |
 | `layers:runChanged` | `{ layerId: LayerId, run: string, start?: DateTime \| null, end?: DateTime \| null }` | A layer was pinned to another model run, whose data covers `start` to `end` |
 | `layers:viewportLoaded` | `{ layerId: LayerId }` | deck.gl only. Fired when every tile a vector tile layer draws for the view has loaded, each time that set of tiles changes. Until then the map may draw coarser parent tiles in their place, whose positions are less precise |
@@ -1219,7 +1219,11 @@ The legacy patterns (`L_.subscribe*`, `document.addEventListener`, `Map_.map.*`)
 
 These names still work. A listener under an old name receives the payload that name had, and emitting one reaches listeners of the current name. The browser console says so once for each old name in use.
 
-An old name for a command, a name in the second column that asks for something, can only be emitted. Listening to it hears nothing.
+A listener of `*` hears current names only.
+
+`layer:refreshStatusChange` asked panels to read their layers again. Emitting it still refreshes Layer Manager. Other panels follow `layers:listChanged`. A listener of the old name does not hear plugins that send the request `plugin:layermanager:refresh`.
+
+Two names are gone: `layer:cogColormapChange` and `layer:cogRescaleChange`. Listen to `layers:configChanged` instead.
 
 <!-- bus:old-names -->
 

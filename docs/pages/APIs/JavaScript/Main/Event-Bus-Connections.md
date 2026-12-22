@@ -46,7 +46,7 @@ Who sends and who uses each channel of the [Event Bus](/MMGIS/apis/javascript/ev
 | `layers:getTree` | core | LayerManager, Timeline |
 | `layers:getVisible` | core | Comparison, FetchStats, LayerManager, Timeline, _shared |
 | `layers:isVisible` | core | none |
-| `layers:listChanged` | core | FeaturePopup, LayerFilter, LayerManager |
+| `layers:listChanged` | core | Comparison, FeaturePopup, LayerFilter, LayerManager |
 | `layers:listedSetChanged` | core | LayerManager |
 | `layers:loadStatusChanged` | core | AddTempLayer |
 | `layers:opacityChanged` | core | LayerManager |

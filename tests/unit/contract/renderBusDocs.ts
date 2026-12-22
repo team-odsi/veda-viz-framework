@@ -169,7 +169,6 @@ export const replaceBlocks = (text: string, render: (id: string) => string): str
     )
 }
 
-/** Renders the block with a marker's id: `types`, or `<domain>:<kind>`. */
 /** The earlier names of channels, and what each is called now. */
 export const renderOldNames = (aliases: Record<string, { to: string }>): string =>
     table(
@@ -179,6 +178,7 @@ export const renderOldNames = (aliases: Record<string, { to: string }>): string 
             .map((old) => [`\`${old}\``, `\`${aliases[old].to}\``])
     )
 
+/** Renders the block with a marker's id: `types`, `old-names`, or `<domain>:<kind>`. */
 export const renderBlock = (id: string, data: BusData): string => {
     if (id === 'types') return renderTypes(TYPES)
     if (id === 'old-names') return renderOldNames(ALIASES)
