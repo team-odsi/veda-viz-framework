@@ -1,4 +1,5 @@
 {
+    "id": "aoi",
     "defaults": {
         "variables": {
             "justification": "left"
@@ -78,5 +79,29 @@
                 ]
             }
         ]
+    },
+    "events": {
+        "areaDrawn": {
+            "payload": "{ feature: Feature, source: 'search' | 'draw' | 'upload' | 'inspect' }",
+            "doc": "An area was chosen by search, drawing, upload or a click on a boundary"
+        },
+        "analysisAOIReady": {
+            "payload": "{ feature: Feature }",
+            "doc": "The user asked to analyse the chosen area"
+        },
+        "drawingCleared": {
+            "payload": "{}",
+            "doc": "The chosen area was removed"
+        },
+        "drawingCancelled": {
+            "payload": "{}",
+            "doc": "The user pressed Cancel on the area"
+        }
+    },
+    "commands": {
+        "getCurrentSelection": {
+            "result": "{ feature: Feature, source: string, label: string } | null",
+            "doc": "The chosen area, or null when there is none"
+        }
     }
 }

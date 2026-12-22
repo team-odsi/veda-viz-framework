@@ -1,4 +1,5 @@
 {
+    "id": "mapcontrol",
     "defaultIcon": "layers",
     "description": "Floating map control bar: basemap switcher, search, measure, zoom, share, and a configurable action button.",
     "descriptionFull": {
