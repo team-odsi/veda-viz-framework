@@ -2790,6 +2790,27 @@ const L_ = {
     },
     setLayerOpacity: function (name, newOpacity) {
         newOpacity = parseFloat(newOpacity)
+        // Recorded first: the registry is the sole source of truth for a
+        // layer's opacity (getLayerOpacity reads it, and layer creation seeds
+        // itself from it), so it holds whatever happens while painting.
+        const previousOpacity = parseFloat(L_.layers.opacity[name] ?? 1)
+        L_.layers.opacity[name] = newOpacity
+        try {
+            L_.paintLayerOpacity(name, newOpacity)
+        } finally {
+            // Announced last, so that a listener that sets the opacity again
+            // is not painted over. Building or refreshing a layer sets the
+            // opacity it already has, which is no change.
+            if (Number.isFinite(newOpacity) && newOpacity !== previousOpacity) {
+                window.mmgisAPI?.emit?.('layers:opacityChanged', {
+                    layerId: name,
+                    opacity: newOpacity,
+                })
+            }
+        }
+    },
+    /** Show a layer at an opacity. setLayerOpacity is what changes it. */
+    paintLayerOpacity: function (name, newOpacity) {
         // LithoSphere is not a map engine; the globe keeps its own path.
         if (L_.Globe_) L_.Globe_.litho.setLayerOpacity(name, newOpacity)
 
@@ -2802,21 +2823,6 @@ const L_ = {
             L_.layers.data[name]?.style?.fillOpacity != null
                 ? parseFloat(L_.layers.data[name].style.fillOpacity)
                 : 1
-
-        // Recorded first: the registry is the sole source of truth for a
-        // layer's opacity (getLayerOpacity reads it, and layer creation seeds
-        // itself from it). If an attachment below throws, a write down here
-        // would be skipped along with the marker pass and the layer would come
-        // back at the wrong opacity.
-        const previousOpacity = parseFloat(L_.layers.opacity[name] ?? 1)
-        L_.layers.opacity[name] = newOpacity
-        // Building or refreshing a layer sets the opacity it already has.
-        if (Number.isFinite(newOpacity) && newOpacity !== previousOpacity) {
-            window.mmgisAPI?.emit?.('layers:opacityChanged', {
-                layerId: name,
-                opacity: newOpacity,
-            })
-        }
 
         // An MMGIS layer is a compound — main layer plus attachment
         // decorations. The caller iterates the parts and asks the engine once

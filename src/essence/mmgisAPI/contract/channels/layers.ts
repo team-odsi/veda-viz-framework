@@ -35,7 +35,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         payload: z.strictObject({ layerName: LayerId, visible: z.boolean(), layer: z.unknown().optional() }),
     }),
     'layers:opacityChanged': event({
-        doc: "A layer's opacity changed, whatever changed it",
+        doc: "A layer was set to another opacity, by a panel, a plugin or core",
         payload: z.strictObject({ layerId: LayerId, opacity: z.number() }),
     }),
     'layers:listedSetChanged': event({

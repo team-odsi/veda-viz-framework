@@ -289,6 +289,38 @@ describe('announcing an opacity change', () => {
         expect(announced).toEqual([change('a', 0.5)])
     })
 
+    test('a listener that sets the opacity again has the last word on the map too', () => {
+        const painted = []
+        L_.layers.layer = { a: {} }
+        L_.Map_ = {
+            engine: { setLayerOpacity: (_, opacity) => painted.push(opacity) },
+            nativeLayer: (layer) => layer,
+        }
+        const { emit } = window.mmgisAPI
+        window.mmgisAPI.emit = (event, payload) => {
+            emit(event, payload)
+            if (payload.opacity < 0.3) L_.setLayerOpacity('a', 0.3)
+        }
+        L_.setLayerOpacity('a', 0.1)
+        expect(painted.at(-1)).toBe(0.3)
+        expect(L_.layers.opacity.a).toBe(0.3)
+        expect(announced).toEqual([change('a', 0.1), change('a', 0.3)])
+    })
+
+    test('a change is announced even when painting it fails', () => {
+        L_.layers.layer = { a: {} }
+        L_.Map_ = {
+            engine: {
+                setLayerOpacity: () => {
+                    throw new Error('engine')
+                },
+            },
+            nativeLayer: (layer) => layer,
+        }
+        expect(() => L_.setLayerOpacity('a', 0.1)).toThrow('engine')
+        expect(announced).toEqual([change('a', 0.1)])
+    })
+
     test('a group request announces each layer that changed', () => {
         providers['layers:setGroupOpacity']({ groupId: 'g', opacity: 0.4 })
         expect(announced).toEqual([change('a', 0.4)])
