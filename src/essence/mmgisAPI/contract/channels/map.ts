@@ -13,12 +13,21 @@ import {
 
 const DrawShape = z.enum(['point', 'linestring', 'polygon', 'rectangle', 'circle'])
 
-/** Leaflet's own event also carries the DOM event, so more keys are allowed. */
-const PointerEvent = z.looseObject({
+const Pixel = z.strictObject({ x: z.number(), y: z.number() })
+
+const PointerEvent = z.strictObject({
     lat: z.number(),
     lng: z.number(),
     latlng: LatLng,
-    containerPoint: z.object({ x: z.number(), y: z.number() }).optional(),
+    containerPoint: Pixel.optional(),
+})
+
+const MapView = z.strictObject({
+    longitude: z.number(),
+    latitude: z.number(),
+    zoom: z.number(),
+    bearing: z.number(),
+    pitch: z.number(),
 })
 
 const Corners = z.tuple([LatLngLike, LatLngLike])
@@ -40,53 +49,49 @@ const ComparisonSide = z.object({
 export const MAP_CHANNELS: Record<string, ChannelDef> = {
     'map:click': event({
         doc: 'The map was clicked, away from any drawing in progress',
-        local: true,
         payload: PointerEvent,
     }),
     'map:mousemove': event({
         doc: 'The pointer moved over the map',
-        local: true,
         payload: PointerEvent,
     }),
     'map:move': event({
-        doc:
-            'The view is changing. deck.gl sends `{ longitude, latitude, zoom, … }`; ' +
-            'Leaflet sends its own event object',
-        local: true,
-        payload: z.unknown(),
+        doc: 'The view is changing. `bearing` and `pitch` are 0 on Leaflet',
+        payload: MapView,
     }),
     'map:moveend': event({
-        doc:
-            'The view stopped changing. deck.gl sends `{ longitude, latitude, zoom, … ' +
-            '}`; Leaflet sends its own event object',
-        local: true,
-        payload: z.unknown(),
+        doc: 'The view stopped changing. `bearing` and `pitch` are 0 on Leaflet',
+        payload: MapView,
     }),
     'map:featureClick': event({
         doc:
-            'The map was clicked. Carries `feature` (null for empty space), ' +
-            '`layerId`, `latlng` and `pixel`; on Leaflet and deck.gl the feature may ' +
-            "be the engine's own object",
-        local: true,
-        payload: z.unknown(),
+            'The map was clicked. `feature` is null for empty space, where deck.gl ' +
+            'leaves the other fields out. Its `properties` are empty for a deck.gl ' +
+            'layer whose data is not GeoJSON',
+        payload: z.strictObject({
+            feature: Feature.nullable(),
+            layerId: LayerId.optional(),
+            latlng: LatLng.optional(),
+            pixel: Pixel.optional(),
+        }),
     }),
     'map:drawstart': event({
         doc: 'A drawing session started',
-        payload: z.looseObject({ shape: DrawShape }),
+        payload: z.strictObject({ shape: DrawShape }),
     }),
     'map:drawvertex': event({
         doc:
             'A vertex was placed. A rectangle or circle reports only its first corner ' +
             'or centre',
-        payload: z.looseObject({ shape: DrawShape, vertices: z.array(LatLngLike) }),
+        payload: z.strictObject({ shape: DrawShape, vertices: z.array(LatLngLike) }),
     }),
     'map:drawcomplete': event({
         doc: 'A drawing was finished. No `map:drawcancel` follows',
-        payload: z.looseObject({ feature: Feature }),
+        payload: z.strictObject({ feature: Feature }),
     }),
     'map:drawcancel': event({
         doc: 'A drawing session ended without a finished feature',
-        payload: z.looseObject({ shape: DrawShape }),
+        payload: z.strictObject({ shape: DrawShape }),
     }),
     'map:basemapGroupsChanged': event({
         doc:

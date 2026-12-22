@@ -49,11 +49,6 @@ describe('channel declarations', () => {
             'feature:active',
             'layer:visibilityChange',
             'map:addOverlay',
-            'map:click',
-            'map:featureClick',
-            'map:mousemove',
-            'map:move',
-            'map:moveend',
             'plugin:info:showFeature',
             'tool:change',
         ])
