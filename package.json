@@ -51,6 +51,7 @@
     "build:themes": "bash scripts/build-themes.sh",
     "test": "vitest run && playwright test tests/e2e",
     "test:unit": "vitest run",
+    "docs:bus": "cross-env UPDATE_BUS_DOCS=1 vitest run tests/unit/contract/busDocs.spec.ts",
     "test:unit:watch": "vitest",
     "test:e2e": "playwright test tests/e2e",
     "test:headed": "playwright test --headed",

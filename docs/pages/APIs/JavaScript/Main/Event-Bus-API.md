@@ -16,7 +16,7 @@ The MMGIS Event Bus provides a lightweight pub/sub and request/response system f
 The Event Bus is built on [mitt](https://github.com/developit/mitt) and exposes two communication patterns:
 
 1. **Pub/Sub (Events)**: Fire-and-forget event broadcasting
-2. **Request/Response (Providers)**: Synchronous or async data requests
+2. **Request/Response (Providers)**: Ask for something and get a promise of the answer
 
 All methods are available on `window.mmgisAPI`.
 
@@ -37,7 +37,7 @@ Subscribe to an event.
 ```javascript
 // Subscribe to layer visibility changes
 const unsubscribe = window.mmgisAPI.on('layer:visibilityChange', (data) => {
-    console.log(`Layer ${data.layerName} is now ${data.on ? 'visible' : 'hidden'}`)
+    console.log(`Layer ${data.layerName} is now ${data.visible ? 'visible' : 'hidden'}`)
 })
 
 // Later, unsubscribe when done
@@ -154,11 +154,13 @@ anything there right now.
 
 ## Plugin Scoped API
 
-MMGIS automatically injects a scoped API into each tool as `this.api`. This API automatically prefixes event and provider names with `plugin:{pluginId}:`, where `pluginId` is derived from the tool's module name (e.g., `DrawTool` → `draw`).
+A scoped API prefixes event and provider names with `plugin:{pluginId}:`, so a plugin cannot use another's names by mistake.
+
+In the classic layout, MMGIS injects it into each tool as `this.api`, with a `pluginId` derived from the tool's module name (e.g., `DrawTool` → `draw`). In the modern layout, a plugin calls `window.mmgisAPI.forPlugin(id)` itself, with the `id` from its `config.json`.
 
 > **Note:** Each plugin must have a unique ID. Multiple instances of the same plugin in a mission are not currently supported. If two plugins share the same ID, their events and providers will collide. This constraint is not currently enforced at runtime but may be in a future version.
 
-The scoped API is available on `this.api` in your tool's `initialize()` and `make()` functions:
+In the classic layout, the scoped API is available on `this.api` in your tool's `initialize()` and `make()` functions:
 
 ```javascript
 const MyTool = {
@@ -222,10 +224,12 @@ console.log(api.pluginId) // 'myPlugin'
 console.log(api.prefix)   // 'plugin:myPlugin:'
 ```
 
+`api.getVars()` answers the plugin's variables from the mission configuration. The same answer is available to others as `plugin:<id>:getVars`.
+
 ### Complete Plugin Example
 
 ```javascript
-// MyPluginTool.js - this.api is automatically injected by ToolController
+// MyPluginTool.js - a classic tool, so ToolController injects this.api
 const MyPluginTool = {
     _cleanups: [],
 
@@ -264,53 +268,120 @@ const MyPluginTool = {
 
 ## Available Events
 
-### Layer Events
+### Map Events
+
+<!-- bus:map:event -->
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `layer:visibilityChange` | `{ layerName, on }` | Fired when a layer is toggled on/off |
-| `layer:refreshStatusChange` | `{ layerName, failed }` | Fired when a layer refresh succeeds or fails |
-| `layer:headerStateChange` | `{ header_id, onState }` | Fired when a layer group header is expanded/collapsed |
-| `layers:orderChanged` | `{ order }` | Fired after the draw order changes: a reorder, or a layer added or removed. `order` lists layer UUIDs top first |
-| `layer:viewportLoaded` | `{ layerName }` | deck.gl only. Fired when every tile a vector tile layer draws for the view has loaded, each time that set of tiles changes. Until then the map may draw coarser parent tiles in their place, whose positions are less precise |
+| `map:basemapGroupsChanged` | `{ groups: BasemapGroup[] }` | A basemap group was shown or hidden, or a basemap with other groups was chosen |
+| `map:click` | `{ lat: number, lng: number, latlng: LatLng, containerPoint?: { x: number, y: number } }` | Bundled plugins only. The map was clicked, away from any drawing in progress |
+| `map:drawcancel` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle' }` | A drawing session ended without a finished feature |
+| `map:drawcomplete` | `{ feature: Feature }` | A drawing was finished. No `map:drawcancel` follows |
+| `map:drawstart` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle' }` | A drawing session started |
+| `map:drawvertex` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle', vertices: LatLngLike[] }` | A vertex was placed. A rectangle or circle reports only its first corner or centre |
+| `map:featureClick` | `any` | Bundled plugins only. The map was clicked. Carries `feature` (null for empty space), `layerId`, `latlng` and `pixel`; on Leaflet and deck.gl the feature may be the engine's own object |
+| `map:mousemove` | `{ lat: number, lng: number, latlng: LatLng, containerPoint?: { x: number, y: number } }` | Bundled plugins only. The pointer moved over the map |
+| `map:move` | `any` | Bundled plugins only. The view is changing. deck.gl sends `{ longitude, latitude, zoom, … }`; Leaflet sends its own event object |
+| `map:moveend` | `any` | Bundled plugins only. The view stopped changing. deck.gl sends `{ longitude, latitude, zoom, … }`; Leaflet sends its own event object |
+
+<!-- /bus -->
+
+### Comparison Events
+
+<!-- bus:comparison:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `map:comparison:disabled` | `{}` | Comparison mode was turned off |
+| `map:comparison:dividerMoved` | `{ position: number, x: number }` | The divider was dragged. `position` is a fraction of the map width, `x` is in pixels |
+| `map:comparison:enabled` | `{ leftLayers: LayerId[], rightLayers: LayerId[], leftDate: DateTime \| null, rightDate: DateTime \| null, leftLabel: string, rightLabel: string, layout: 'swipe' \| 'sideBySide' }` | Comparison mode was turned on, or its sides were replaced while on |
+| `map:comparison:layoutChanged` | `{ layout: 'swipe' \| 'sideBySide' }` | The comparison layout changed |
+| `map:comparison:sidesUpdated` | `{ side: 'left' \| 'right', layers: LayerId[], date: DateTime \| null, label: string }` | One side's layers, date or label were replaced |
+
+<!-- /bus -->
+
+### Layer Events
+
+<!-- bus:layer:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `layer:cogColormapChange` | `{ layerName: LayerId, colormap: string }` | A layer's colormap was changed in the Layer Manager panel |
+| `layer:cogRescaleChange` | `{ layerName: LayerId, min: number, max: number }` | A layer's color range was changed in the Layer Manager panel |
+| `layer:listedChange` | `{ listed: Record<string, boolean> }` | The layers shown in layer lists changed. `listed` holds `false` for each hidden layer; one that is absent is shown |
+| `layer:opacityChange` | `{ layerName: LayerId, opacity: number }` | A layer's opacity was changed in the Layer Manager panel |
+| `layer:refreshStatusChange` | none | Asks panels that list layers to read them again |
+| `layer:runChange` | `{ layerName: LayerId, run: string, start?: DateTime \| null, end?: DateTime \| null }` | A layer was pinned to another model run, whose data covers `start` to `end` |
+| `layer:viewportLoaded` | `{ layerName: LayerId }` | deck.gl only. Fired when every tile a vector tile layer draws for the view has loaded, each time that set of tiles changes. Until then the map may draw coarser parent tiles in their place, whose positions are less precise |
+| `layer:visibilityChange` | `{ layerName: LayerId, visible: boolean, layer?: any }` | Bundled plugins only. A layer was switched on or off in the Layers or Layer Manager panel. Only the Layers panel sends `layer`, the live layer object |
+
+<!-- /bus -->
+
+<!-- bus:layers:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `layers:configChanged` | `{ layerName: LayerId, keys: string[] }` | A layer's configuration changed. `keys` names the settings that did |
+| `layers:dataCoverageChanged` | `{ layerName: LayerId, outOfDataRange: boolean, kind: 'continuous' \| 'sparse' \| null, spans: { start: EpochMs, end: EpochMs, at?: EpochMs, unit?: 'year' \| 'month' \| 'day' \| 'hour' }[] \| null, requestedWindow: { start: EpochMs, end: EpochMs } \| null, periodic: boolean }` | Whether a layer has data at the current time changed, or its data coverage did |
+| `layers:listChanged` | none | A layer was added, removed or changed while the mission was running |
+| `layers:loadStatusChanged` | `{ layerName: LayerId, status: string, message: string \| null }` | A layer loaded for the first time, or failed before ever loading |
+| `layers:orderChanged` | `{ order: LayerId[] }` | Fired after the draw order changes: a reorder, or a layer added or removed. `order` lists layer UUIDs top first |
+
+<!-- /bus -->
 
 ```javascript
-window.mmgisAPI.on('layer:visibilityChange', ({ layerName, on }) => {
-    console.log(`${layerName} visibility: ${on}`)
+window.mmgisAPI.on('layer:visibilityChange', ({ layerName, visible }) => {
+    console.log(`${layerName} visibility: ${visible}`)
 })
 ```
 
 ### Tool Events
 
+<!-- bus:tool:event -->
+
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `tool:change` | `{ toolName }` | Fired when the active tool changes |
+| `tool:change` | `{ activeTool: any, activeToolName: string \| null }` | Bundled plugins only. Fired when the active tool changes |
+| `tool:toggleSeparated` | `{ toggledToolName: string, visible: boolean }` | A tool outside the toolbar was opened or closed |
+
+<!-- /bus -->
 
 ```javascript
-window.mmgisAPI.on('tool:change', ({ toolName }) => {
-    console.log(`Active tool: ${toolName}`)
+window.mmgisAPI.on('tool:change', ({ activeToolName }) => {
+    console.log(`Active tool: ${activeToolName}`)
 })
 ```
 
 ### Feature Events
 
+<!-- bus:feature:event -->
+
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `feature:active` | `{ layerName, feature, layer }` | Fired when a feature becomes active/selected |
+| `feature:active` | `{ activeFeature: { feature: any, layerName: string, layer: any } \| null }` | Bundled plugins only. A feature was selected on the map, or the selection was cleared |
+
+<!-- /bus -->
 
 ```javascript
-window.mmgisAPI.on('feature:active', ({ layerName, feature }) => {
-    console.log(`Selected feature in ${layerName}:`, feature.properties)
+window.mmgisAPI.on('feature:active', ({ activeFeature }) => {
+    // Null when the selection is cleared.
+    if (activeFeature == null) return
+    console.log(`Selected feature in ${activeFeature.layerName}:`, activeFeature.feature.properties)
 })
 ```
 
 ### Time Events
 
+<!-- bus:time:event -->
+
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `time:changed` | `{ startTime, currentTime, endTime }` | Fired after a time change is committed, carrying the new committed state. Pairs with `time:changeRequested` |
-| `time:changeRequested` | `{ startTime, currentTime, endTime }` | Emitted by a plugin to ask core to commit a new time window. ISO 8601 strings. Ignored while time is disabled for the mission |
-| `time:toggleUI` | `{ active }` | Fired when time UI is shown/hidden |
+| `time:changeRequested` | `TimeWindow` | Emitted by a plugin to ask core to commit a new time window. ISO 8601 strings. Ignored while time is disabled for the mission |
+| `time:changed` | `TimeWindow` | Fired after a time change is committed, carrying the new committed state. Pairs with `time:changeRequested` |
+| `time:layersReloaded` | `{ reloadedLayers: string[] }` | Layers were reloaded for a new time |
+
+<!-- /bus -->
 
 ```javascript
 window.mmgisAPI.on('time:changed', ({ startTime, currentTime, endTime }) => {
@@ -328,22 +399,37 @@ window.mmgisAPI.emit('time:changeRequested', {
 
 ### Legend Events
 
+<!-- bus:legend:event -->
+
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `legend:made` | `{ layerName, id, legendData }` | Fired when a legend is created |
+| `legend:made` | `{ made: true }` | The Legend tool drew its legends |
+
+<!-- /bus -->
 
 ```javascript
-window.mmgisAPI.on('legend:made', ({ layerName, legendData }) => {
-    console.log(`Legend created for ${layerName}`)
+window.mmgisAPI.on('legend:made', () => {
+    console.log('The Legend tool has drawn its legends')
 })
 ```
 
 ### Panel and Plugin Events
 
+<!-- bus:panels:event -->
+
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `panels:changed` | `{ panels }` | Fired whenever the panel layout changes — a panel registered or unregistered, changed state, lost a tool, or was resized — and once with an empty listing when the layout is torn down |
-| `plugins:changed` | `{ plugins }` | Fired whenever a plugin is shown, hidden, loaded or unloaded by command, once after a batch of plugins loads with the layout, and once with an empty listing when the layout is torn down |
+| `panels:changed` | `{ panels: PanelInfo[] }` | Fired whenever the panel layout changes — a panel registered or unregistered, changed state, lost a tool, or was resized — and once with an empty listing when the layout is torn down |
+
+<!-- /bus -->
+
+<!-- bus:plugins:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugins:changed` | `{ plugins: PluginInfo[] }` | Fired whenever a plugin is shown, hidden, loaded or unloaded by command, once after a batch of plugins loads with the layout, and once with an empty listing when the layout is torn down |
+
+<!-- /bus -->
 
 `panels` carries the same listing [`panels:getAll`](#panel-and-plugin-providers)
 returns, and `plugins` the same listing `plugins:getAll` returns, so there is
@@ -376,9 +462,13 @@ has already delivered — the request can resolve after a later event lands.
 
 ### WebSocket Events
 
+<!-- bus:websocket:event -->
+
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `websocket:change` | `{ data }` | Fired on WebSocket messages |
+| `websocket:change` | `{ layer: string \| null, type: string \| null, data: any }` | Fired on WebSocket messages |
+
+<!-- /bus -->
 
 ---
 
@@ -386,19 +476,43 @@ has already delivered — the request can resolve after a later event lands.
 
 ### Map Providers
 
+<!-- bus:map:command -->
+
 | Provider | Params | Returns | Description |
 |----------|--------|---------|-------------|
-| `map:getCenter` | none | `{ lat, lng }` | Get map center coordinates |
-| `map:getBounds` | none | `LatLngBounds` | Get map bounds |
-| `map:getZoom` | none | `number` | Get current zoom level |
-| `map:setView` | `{ center, zoom }` | `true` | Set map view |
-| `map:fitBounds` | `bounds` | `true` | Fit map to bounds |
-| `map:panTo` | `{ lat, lng }` | `true` | Pan map to coordinates |
-| `map:showPopup` | `MapPopupRequest` | `MapPopupResult` | Show a map-anchored card, replacing any current one. Answers only once it closes. `latlng` is required, and so is one of `title` (text) and `html` (sanitized); each action carries a `label`, and focus lands on the first one when the card opens |
-| `map:hidePopup` | none | `true` | Take the current card down, resolving its request with `{ action: 'closed' }` |
-| `map:movePopup` | `{ latlng }` | `boolean` | Re-anchor the open card without reopening it: its `map:showPopup` request stays pending. `false` when no card is open or `latlng` is not a finite pair |
-| `map:queryRenderedFeatures` | `{ latlng, radius?, layers? }` | `{ feature, layerId }[]` | The features drawn within `radius` pixels of a map coordinate (only the topmost one when `radius` is omitted), optionally limited to the given layer ids, each as plain GeoJSON. A vector tile feature's geometry is as precise as the tile it was drawn from, so the same point read at a higher zoom lands closer to its true position |
+| `map:addOverlay` | `{ id: string, latlng: LatLngLike, mount: any }` | `true` | Bundled plugins only. Anchor an HTML element to a coordinate. `mount` is a function given the element to fill |
+| `map:createLayer` | `{ id: string, type: string }` | `true` | Add a layer to the map from GeoJSON or a URL, outside the mission configuration |
+| `map:disableDrawing` | none | `true` | End the drawing session, dropping an unfinished shape |
+| `map:enableDrawing` | `{ shape: 'point' \| 'linestring' \| 'polygon' \| 'rectangle' \| 'circle' }` | `true` | Start drawing a shape |
+| `map:finishDrawing` | none | `boolean` | Finish the shape being drawn. `false` when it cannot be finished yet |
+| `map:fitBounds` | `[LatLngLike, LatLngLike] \| { southWest: LatLngLike, northEast: LatLngLike } \| { bounds: [LatLngLike, LatLngLike] \| { southWest: LatLngLike, northEast: LatLngLike }, options?: object }` | `true` | Fit map to bounds |
+| `map:getBasemap` | none | `{ name: string } \| null` | The basemap style in use |
+| `map:getBasemapGroups` | none | `BasemapGroup[]` | The named groups of basemap layers, with whether each is shown |
+| `map:getBasemapStyles` | none | `{ name: string }[]` | The basemap styles the mission offers |
+| `map:getBounds` | none | `{ southWest: LatLng, northEast: LatLng }` | Get map bounds |
+| `map:getCenter` | none | `LatLng` | Get map center coordinates |
 | `map:getEngineType` | none | `'leaflet' \| 'deckgl' \| null` | Which engine is drawing the map, for a plugin whose behaviour differs by engine. Null until the mission has built one |
+| `map:getScreenshot` | none | `{ blob: any, mimeType: string, extension: string, width: number, height: number }` | A picture of the map as a PNG `Blob` with its size. Fails when no map is loaded |
+| `map:getViewState` | none | `{ missionName: string \| null, time: string \| null, center: LatLng \| null, zoom: number \| null }` | The mission, time, centre and zoom in view. Fields are `null` until loaded |
+| `map:getZoom` | none | `number` | Get current zoom level |
+| `map:hasLayer` | `{ id: string }` | `boolean` | Whether the map holds a layer with this id |
+| `map:hidePopup` | none | `true` | Take the current card down, resolving its request with `{ action: 'closed' }` |
+| `map:isDrawing` | none | `boolean` | Whether a drawing session is on |
+| `map:latLngToContainerPoint` | `LatLng \| null` (optional) | `{ x: number, y: number } \| null` | Where a coordinate is on screen, in pixels from the top left of the map |
+| `map:movePopup` | `{ latlng?: LatLng \| null }` | `boolean` | Re-anchor the open card without reopening it: its `map:showPopup` request stays pending. `false` when no card is open or `latlng` is not a finite pair |
+| `map:panTo` | `LatLngLike` | `true` | Pan map to coordinates |
+| `map:queryRenderedFeatures` | `{ latlng: LatLng, radius?: number, layers?: LayerId[] }` | `{ feature: Feature, layerId?: LayerId \| null }[]` | The features drawn within `radius` pixels of a map coordinate (only the topmost one when `radius` is omitted), optionally limited to the given layer ids, each as plain GeoJSON. A vector tile feature's geometry is as precise as the tile it was drawn from, so the same point read at a higher zoom lands closer to its true position |
+| `map:removeLayer` | `{ id: string }` | `true` | Remove a layer made with `map:createLayer` |
+| `map:removeOverlay` | `{ id: string }` | `true` | Remove an overlay made with `map:addOverlay` |
+| `map:setBasemap` | `string` | `boolean` | Switch to the basemap style with this name. `false` when there is none, or the map engine cannot switch |
+| `map:setBasemapGroupVisible` | `{ id: string, visible?: boolean }` | `boolean` | Show or hide a basemap group. `false` when it is unknown or the map engine cannot |
+| `map:setView` | `{ center: LatLngLike, zoom?: number }` | `boolean` | Set map view |
+| `map:showPopup` | `MapPopupRequest` | `{ action: 'primary' \| 'secondary' \| 'dismiss' \| 'closed' }` | Show a map-anchored card, replacing any current one. Answers only once it closes. `latlng` is required, and so is one of `title` (text) and `html` (sanitized); each action carries a `label`, and focus lands on the first one when the card opens |
+| `map:writeCoordinateURL` | none | `string \| null` | The current view as a complete share URL. `null` until the mission has loaded |
+| `map:zoomIn` | none | `boolean` | Zoom in one level. `false` at the closest zoom |
+| `map:zoomOut` | none | `boolean` | Zoom out one level. `false` at the farthest zoom |
+
+<!-- /bus -->
 
 ```javascript
 // Get current map state
@@ -436,25 +550,64 @@ window.mmgisAPI.request('map:showPopup', {
 | `'dismiss'` | The map library took the card down: its own close control, or a click on the map |
 | `'closed'` | Code took it down: another `map:showPopup` replaced it, `map:hidePopup` retracted it, or the map was re-initialized |
 
-### Layer Providers
+### Comparison Providers
+
+<!-- bus:comparison:command -->
 
 | Provider | Params | Returns | Description |
 |----------|--------|---------|-------------|
-| `layers:getAll` | none | `string[]` | Get all layer names |
-| `layers:getVisible` | none | `object` | Get visibility state of all layers. |
-| `layers:getConfig` | `layerUUID` | `object \| null` | Get layer configuration. The answer is a copy: to change a layer, use `layers:updateConfig` |
-| `layers:toggle` | `layerUUID` | `boolean \| null` | Toggle layer visibility |
-| `layers:getOrder` | none | `string[]` | Draw order as layer UUIDs, top first, headers excluded |
+| `map:comparison:disable` | none | none | Turn off comparison mode |
+| `map:comparison:enable` | `{ leftLayers?: LayerId[], rightLayers?: LayerId[], leftDate?: DateTime \| null, rightDate?: DateTime \| null, leftLabel?: string, rightLabel?: string, layout?: 'swipe' \| 'sideBySide' }` | none | Turn on comparison mode. A side with a date draws at that date; one without follows the global time |
+| `map:comparison:getState` | none | `{ enabled: boolean, layout: 'swipe' \| 'sideBySide', dividerPosition: number, left: { layerIds: LayerId[], date: DateTime \| null, label: string }, right: { layerIds: LayerId[], date: DateTime \| null, label: string } }` | The comparison as it stands |
+| `map:comparison:setDividerPosition` | `number \| { position: number }` | none | Move the divider to a fraction of the map width, from 0 to 1 |
+| `map:comparison:setLabels` | `{ left?: string, right?: string }` | none | Rename the sides. An omitted side keeps its label |
+| `map:comparison:setLayout` | `'swipe' \| 'sideBySide' \| { layout: 'swipe' \| 'sideBySide' }` | none | Switch how the divider splits the map |
+| `map:comparison:setLeftSide` | `{ layers?: LayerId[], date?: DateTime \| null, label?: string }` | none | Replace the layers, date and label of the left side |
+| `map:comparison:setRightSide` | `{ layers?: LayerId[], date?: DateTime \| null, label?: string }` | none | Replace the layers, date and label of the right side |
+
+<!-- /bus -->
+
+### Layer Providers
+
+<!-- bus:layers:command -->
+
+| Provider | Params | Returns | Description |
+|----------|--------|---------|-------------|
+| `layers:addLayer` | `{ name: string, type: string }` | none | Add a layer for this session, from a layer configuration. Fails when the name is taken |
+| `layers:getAll` | none | `LayerId[]` | Get all layer names |
+| `layers:getAllConfigs` | none | `Record<string, object>` | Every layer's configuration, by UUID. The answer is a copy |
+| `layers:getAllOpacities` | none | `Record<string, number>` | Every layer's opacity, by UUID |
+| `layers:getBounds` | `LayerId` (optional) | `Bounds \| null \| Record<string, Bounds \| null>` | Where a layer sits on the map. Asking for every layer at once is slow. `null` when it is not known |
+| `layers:getCogCapabilities` | `LayerId` (optional) | `CogCapabilities \| null \| Record<string, CogCapabilities \| null>` | Whether a layer has a colormap, can change it, and has had it changed. Every layer when called with none |
+| `layers:getColormapColors` | `{ layerUUID: LayerId, colormap: string }` | `string[] \| null` | One ramp's colors as CSS strings, as the layer's sources define it (bundled ramp first, then its TiTiler); `_r` answers the ramp reversed. `null` for a ramp no source holds |
+| `layers:getColormaps` | `LayerId` | `string[] \| null` | The colormap ramp names a layer can be offered, forward and `_r`-reversed: its TiTiler's `/colorMaps` list, or the bundled ramps when it has no TiTiler or the list cannot be read. `null` for an unknown layer |
+| `layers:getConfig` | `LayerId` | `object \| null` | Get layer configuration. The answer is a copy: to change a layer, use `layers:updateConfig` |
+| `layers:getDataCoverage` | `LayerId` (optional) | `LayerDataCoverage \| null \| Record<string, LayerDataCoverage \| null>` | Whether a layer has data at the current time, and when it has data. Every layer when called with none |
+| `layers:getLegend` | `LayerId` (optional) | `LayerLegend \| null \| Record<string, LayerLegend \| null>` | Get a layer's resolved legend: `type` (`'gradient' \| 'categorical' \| 'text' \| 'none'`), `stops` (resolved CSS colors or null), `min`/`max` (numbers or null when unset), `unit` (`{ label }` or null), `swatches` (`{ color, label }[]` or null), and `colormap` (name or null). A layer whose legend fails to build answers `type: 'none'` |
+| `layers:getListed` | none | `Record<string, boolean>` | Which layers are hidden from layer lists: `false` for each hidden one, and nothing for the rest |
+| `layers:getLoadStatus` | `LayerId` (optional) | `{ status: string, message: string \| null } \| null \| Record<string, { status: string, message: string \| null } \| null>` | Whether a layer has loaded, or every layer when called with none. `null` until it is known |
+| `layers:getOpacity` | `LayerId` | `number` | A layer's opacity, from 0 to 1 |
+| `layers:getOrder` | none | `LayerId[]` | Draw order as layer UUIDs, top first, headers excluded |
+| `layers:getRuns` | `LayerId` (optional) | `LayerRuns \| null \| Record<string, LayerRuns \| null>` | The model runs a layer offers and the one it is pinned to. `null` for a layer without runs; every layer that has them when called with none |
+| `layers:getTemporalExtent` | `LayerId` (optional) | `TemporalExtent \| null \| Record<string, TemporalExtent \| null>` | When the layer has data: `start`/`end` are ISO datetimes (or `null`) with `now`-style policies in `dataStartTime`/`dataEndTime` resolved at the moment of asking, and a periodic layer's `end` floored to its last step. `interval` is the layer's parsed `time.interval` as `{ years, months, weeks, days, hours, minutes, seconds }`, or `null` when it declares none or an unparseable one. `periodAnchor` is the ISO instant the layer's requested periods step from, or `null` when it requests none. Called without a layer, answers for every layer. A tile, vector or vector tile layer with an `interval` of an hour or more requests only the period holding the cursor, not the whole Time Control window, unless the layer lists Data Dates (`time.dataDates`): see `getLayerStartTime` in the Main JavaScript API |
+| `layers:getTiTilerUrl` | `LayerId` (optional) | `string \| null \| Record<string, string \| null>` | The TiTiler service a layer uses, or `null` when it has none. Every layer when called with none |
 | `layers:getTree` | none | `LayerTreeNode[]` | The configured grouping in config order: each header is `{ kind: 'group', id, children }` and each other layer `{ kind: 'layer', id }`, with ids as layer UUIDs. A header's title, description and `expanded` setting are in its config: see `layers:getConfig` |
-| `layers:toggleGroup` | `groupId` (UUID or display name) | `{ visible, changed } \| null` | Switch a whole group, nested groups included. When any of its layers is on, turns them all off; otherwise turns every layer on. `changed` lists the layer UUIDs whose visibility changed. `null` for an unknown group |
-| `layers:setGroupOpacity` | `{ groupId, opacity }` | `string[] \| null` | Set one opacity in [0, 1] on every layer in a group, nested groups included. Returns the layer UUIDs set, or `null` for an unknown group or an opacity outside [0, 1] |
-| `layers:setOrder` | `{ order }` | `boolean` | Apply a full permutation of the draw order (UUIDs, or display names where the name is unique). Returns `false` and changes nothing if `order` is not an array or a layer is missing, unknown, or repeated. Each group from `layers:getTree` draws as one block: an order that splits a group is applied with the group placed where its top-most layer was asked to go, its layers in their requested order, so read `layers:getOrder` or `layers:orderChanged` for the order applied. Also returns `false` and changes nothing when placing the split groups that way leaves the order as it already stands; sending the current order itself returns `true`. On Leaflet, vectors always draw above rasters whatever the order says |
-| `layers:getLegend` | `layerUUID` (optional, UUID or display name) | `LayerLegend \| null` for one layer (`null` if unknown), or `Record<string, LayerLegend>` keyed by UUID when called with no argument | Get a layer's resolved legend: `type` (`'gradient' \| 'categorical' \| 'text' \| 'none'`), `stops` (resolved CSS colors or null), `min`/`max` (numbers or null when unset), `unit` (`{ label }` or null), `swatches` (`{ color, label }[]` or null), and `colormap` (name or null). A layer whose legend fails to build answers `type: 'none'` |
-| `layers:getColormaps` | `layerUUID` (UUID or display name) | `string[] \| null` | The colormap ramp names a layer can be offered, forward and `_r`-reversed: its TiTiler's `/colorMaps` list, or the bundled ramps when it has no TiTiler or the list cannot be read. `null` for an unknown layer |
-| `layers:getColormapColors` | `{ layerUUID, colormap }` | `string[] \| null` | One ramp's colors as CSS strings, as the layer's sources define it (bundled ramp first, then its TiTiler); `_r` answers the ramp reversed. `null` for a ramp no source holds |
-| `layers:setColormap` | `{ layerUUID, colormap?, min?, max? }` | `boolean` | Change a layer's ramp (`_r` for reversed), its bounds, or both, and repaint it. A raster takes them as its runtime colormap fields; a vector layer coloured by a colormap `style.colorBy` takes them into that setting. `false`, changing nothing, for a layer whose colormap cannot change, a ramp not in its `layers:getColormaps` list, an empty change, or a `min`/`max` that is not two numbers with `min < max` (sent with a ramp, the ramp is refused too) |
-| `layers:resetColormap` | `layerUUID` (UUID or display name) | `boolean` | Put a layer's ramp and bounds back to the ones it was configured with, undoing every `layers:setColormap`, and repaint it. A raster's runtime colormap fields are cleared, so a raster configured without a range paints without one again. `true` also for a layer already painting as configured; `false` for an unknown layer or one whose colormap cannot change |
-| `layers:getTemporalExtent` | `layerUUID` (optional) | `{ start, end, interval, periodAnchor } \| null`, or a UUID-keyed map of them | When the layer has data: `start`/`end` are ISO datetimes (or `null`) with `now`-style policies in `dataStartTime`/`dataEndTime` resolved at the moment of asking, and a periodic layer's `end` floored to its last step. `interval` is the layer's parsed `time.interval` as `{ years, months, weeks, days, hours, minutes, seconds }`, or `null` when it declares none or an unparseable one. `periodAnchor` is the ISO instant the layer's requested periods step from, or `null` when it requests none. Called without a layer, answers for every layer. A tile, vector or vector tile layer with an `interval` of an hour or more requests only the period holding the cursor, not the whole Time Control window, unless the layer lists Data Dates (`time.dataDates`): see `getLayerStartTime` in the Main JavaScript API |
+| `layers:getVisible` | none | `Record<string, boolean>` | Get visibility state of all layers. |
+| `layers:isVisible` | `LayerId` | `boolean` | Whether a layer is on |
+| `layers:refresh` | `{ layerUUID: LayerId, options?: object }` | `any` | Redraw a layer with its current configuration. `false` when it cannot be refreshed |
+| `layers:removeLayer` | `LayerId` | `boolean` | Remove a layer for this session. `false` for an unknown layer |
+| `layers:resetColormap` | `LayerId` | `boolean` | Put a layer's ramp and bounds back to the ones it was configured with, undoing every `layers:setColormap`, and repaint it. A raster's runtime colormap fields are cleared, so a raster configured without a range paints without one again. `true` also for a layer already painting as configured; `false` for an unknown layer or one whose colormap cannot change |
+| `layers:setColormap` | `{ layerUUID: LayerId, colormap?: string, min?: number, max?: number }` | `boolean` | Change a layer's ramp (`_r` for reversed), its bounds, or both, and repaint it. A raster takes them as its runtime colormap fields; a vector layer coloured by a colormap `style.colorBy` takes them into that setting. `false`, changing nothing, for a layer whose colormap cannot change, a ramp not in its `layers:getColormaps` list, an empty change, or a `min`/`max` that is not two numbers with `min < max` (sent with a ramp, the ramp is refused too) |
+| `layers:setGroupOpacity` | `{ groupId: LayerId, opacity: number }` | `LayerId[] \| null` | Set one opacity in [0, 1] on every layer in a group, nested groups included. Returns the layer UUIDs set, or `null` for an unknown group or an opacity outside [0, 1] |
+| `layers:setListed` | `{ updates: Record<string, boolean>, source?: string }` | `boolean` | Show or hide layers in layer lists, without switching them on or off |
+| `layers:setOpacity` | `{ layerUUID: LayerId, opacity: number }` | `boolean` | Set a layer's opacity. `false` for an unknown layer |
+| `layers:setOrder` | `{ order: LayerId[] }` | `boolean` | Apply a full permutation of the draw order (UUIDs, or display names where the name is unique). Returns `false` and changes nothing if `order` is not an array or a layer is missing, unknown, or repeated. Each group from `layers:getTree` draws as one block: an order that splits a group is applied with the group placed where its top-most layer was asked to go, its layers in their requested order, so read `layers:getOrder` or `layers:orderChanged` for the order applied. Also returns `false` and changes nothing when placing the split groups that way leaves the order as it already stands; sending the current order itself returns `true`. On Leaflet, vectors always draw above rasters whatever the order says |
+| `layers:setRun` | `{ layerUUID: LayerId, run: string }` | `boolean` | Pin a layer to one of its model runs. `false` when it does not offer that run |
+| `layers:toggle` | `LayerId` | `boolean \| null` | Toggle layer visibility |
+| `layers:toggleGroup` | `LayerId` | `{ visible: boolean, changed: LayerId[] } \| null` | Switch a whole group, nested groups included. When any of its layers is on, turns them all off; otherwise turns every layer on. `changed` lists the layer UUIDs whose visibility changed. `null` for an unknown group |
+| `layers:updateConfig` | `{ layerUUID: LayerId, updates: object }` | `boolean` | Change settings in a layer's configuration for this session. Call `layers:refresh` to redraw it |
+
+<!-- /bus -->
 
 ```javascript
 // Get layer information
@@ -475,17 +628,21 @@ const applied = await window.mmgisAPI.request('layers:setOrder', {
 
 ### Time Providers
 
+<!-- bus:time:command -->
+
 | Provider | Params | Returns | Description |
 |----------|--------|---------|-------------|
-| `time:isEnabled` | none | `boolean` | Whether the mission has time enabled. The getters below return `null` both when time is off and when it is on but not yet seeded |
-| `time:getCurrent` | none | `string` | Get current time |
-| `time:getStart` | none | `string` | Get start time |
-| `time:getEnd` | none | `string` | Get end time |
-| `time:getCurrentFormatted` | none | `string` | Current time rendered through the mission's `time.format` (a d3 time format specifier such as `%Y-%m-%d`); `null` until time is enabled and seeded |
-| `time:formatTime` | `string \| number` | `string` | A caller-supplied time rendered through that same mission format; `null` for a missing or unparseable time |
+| `time:formatTime` | `string \| number \| null` (optional) | `string \| null` | A caller-supplied time rendered through that same mission format; `null` for a missing or unparseable time |
+| `time:getCurrent` | none | `DateTime \| null` (optional) | Get current time |
+| `time:getCurrentFormatted` | none | `string \| null` | Current time rendered through the mission's `time.format` (a d3 time format specifier such as `%Y-%m-%d`); `null` until time is enabled and seeded |
+| `time:getEnd` | none | `DateTime \| null` (optional) | Get end time |
+| `time:getMode` | none | `'range' \| 'point' \| null` | Mode of the bottom Time UI bar: `'range'` or `'point'` (in point mode `time:getStart` is the epoch, not a real start); `null` until time is enabled and seeded, and when the bar isn't mounted (mobile and the modern layout) |
+| `time:getStart` | none | `DateTime \| null` (optional) | Get start time |
 | `time:getTimeZone` | none | `string` | Name of the zone `time:getCurrentFormatted` and `time:formatTime` write in (`'UTC'`), for labelling the times they return |
-| `time:getMode` | none | `string` | Mode of the bottom Time UI bar: `'range'` or `'point'` (in point mode `time:getStart` is the epoch, not a real start); `null` until time is enabled and seeded, and when the bar isn't mounted (mobile and the modern layout) |
-| `time:set` | `{ startTime, endTime, currentTime, ... }` | `boolean` | Set time range |
+| `time:isEnabled` | none | `boolean` | Whether the mission has time enabled. The getters below return `null` both when time is off and when it is on but not yet seeded |
+| `time:set` | `{ startTime: string, endTime: string, isRelative?: boolean, timeOffset?: string, currentTime?: string \| null, customTimes?: any }` | `boolean` | Set time range |
+
+<!-- /bus -->
 
 ```javascript
 // Get time state
@@ -505,10 +662,14 @@ await window.mmgisAPI.request('time:set', {
 
 ### Globe Providers
 
+<!-- bus:globe:command -->
+
 | Provider | Params | Returns | Description |
 |----------|--------|---------|-------------|
-| `globe:getMouse` | none | `{ lng, lat } \| null` | Get mouse position on globe |
-| `globe:getZoom` | none | `number \| null` | Get globe zoom level |
+| `globe:getMouse` | none | `LatLng \| null` | Get mouse position on globe |
+| `globe:getZoom` | none | `number \| null` (optional) | Get globe zoom level |
+
+<!-- /bus -->
 
 ```javascript
 const mousePos = await window.mmgisAPI.request('globe:getMouse')
@@ -519,16 +680,27 @@ if (mousePos) {
 
 ### Panel and Plugin Providers
 
+<!-- bus:panels:command -->
+
 | Provider | Params | Returns | Description |
 |----------|--------|---------|-------------|
 | `panels:getAll` | none | `PanelInfo[]` | Every panel in the layout, ordered by priority |
-| `panels:setState` | `{ panelId, state }` | `CommandResult` | Move a panel to `collapsed`, `expanded`, `iconified` or `focused` |
-| `panels:show` | `{ panelId }` | `CommandResult` | Restore a collapsed panel to its last visible state |
-| `panels:hide` | `{ panelId }` | `CommandResult` | Collapse a panel without destroying its contents |
+| `panels:hide` | `{ panelId: string }` | `CommandResult` | Collapse a panel without destroying its contents |
+| `panels:setState` | `{ panelId: string, state: string }` | `CommandResult` | Move a panel to `collapsed`, `expanded`, `iconified` or `focused` |
+| `panels:show` | `{ panelId: string }` | `CommandResult` | Restore a collapsed panel to its last visible state |
+
+<!-- /bus -->
+
+<!-- bus:plugins:command -->
+
+| Provider | Params | Returns | Description |
+|----------|--------|---------|-------------|
 | `plugins:getAll` | none | `PluginInfo[]` | Every plugin the layout knows, with its lifecycle state |
-| `plugins:setState` | `{ pluginId, state }` | `CommandResult` | Move a plugin to `unloaded`, `hidden` or `visible` |
-| `plugins:show` | `{ pluginId }` | `CommandResult` | Reveal a plugin, loading it first if it is unloaded |
-| `plugins:hide` | `{ pluginId }` | `CommandResult` | Hide a plugin, preserving its instance and state |
+| `plugins:hide` | `{ pluginId: string }` | `CommandResult` | Hide a plugin, preserving its instance and state |
+| `plugins:setState` | `{ pluginId: string, state: string }` | `CommandResult` | Move a plugin to `unloaded`, `hidden` or `visible` |
+| `plugins:show` | `{ pluginId: string }` | `CommandResult` | Reveal a plugin, loading it first if it is unloaded |
+
+<!-- /bus -->
 
 Each `PanelInfo` carries what it takes to target one: `id`, `position`, current
 `state`, and the `toolIds` it holds — which is how a plugin recognizes the panel
@@ -605,26 +777,204 @@ const result = await window.mmgisAPI.request(
 if (!result.ok) console.warn(`Refused: ${result.reason}`)
 ```
 
-### App Providers
+### Tool Providers
+
+<!-- bus:tool:command -->
 
 | Provider | Params | Returns | Description |
 |----------|--------|---------|-------------|
-| `app:getMissionPath` | none | `string` | Get current mission path |
+| `tool:getVars` | `string` | `object` | A tool's variables from the mission configuration, by the tool's name in lower case |
+
+<!-- /bus -->
+
+### App Providers
+
+<!-- bus:app:command -->
+
+| Provider | Params | Returns | Description |
+|----------|--------|---------|-------------|
+| `app:copyText` | `string` | `boolean` | Copy text to the user's clipboard. `false` when it could not be copied |
+| `app:getBranding` | none | `{ pagename: string \| null, mission: string \| null, name: string \| null, logoUrl: string \| null }` | The mission's titles and logo, as configured |
+| `app:getMissionPath` | none | `string \| null` | Get current mission path |
+| `app:isMobile` | none | `boolean` | Whether the app is in its mobile layout |
+
+<!-- /bus -->
 
 ```javascript
 const missionPath = await window.mmgisAPI.request('app:getMissionPath')
 console.log(`Current mission: ${missionPath}`)
 ```
 
-### Plugin Providers
+## Plugin Channels
+
+Each plugin declares these in its own `config.json`. A plugin that declares `*` emits names chosen by the mission.
+
+#### Area of Interest
+
+<!-- bus:plugin:aoi:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:aoi:analysisAOIReady` | `{ feature: Feature }` | The user asked to analyse the chosen area |
+| `plugin:aoi:areaDrawn` | `{ feature: Feature, source: 'search' \| 'draw' \| 'upload' \| 'inspect' }` | An area was chosen by search, drawing, upload or a click on a boundary |
+| `plugin:aoi:drawingCancelled` | `{}` | The user pressed Cancel on the area |
+| `plugin:aoi:drawingCleared` | `{}` | The chosen area was removed |
+
+<!-- /bus -->
+
+<!-- bus:plugin:aoi:command -->
 
 | Provider | Params | Returns | Description |
 |----------|--------|---------|-------------|
-| `plugin:info:showFeature` | `{ layerName, layer }` | `boolean` | Show feature in InfoTool |
-| `plugin:info:getCurrentFeature` | none | `{ layerName, feature } \| null` | Get currently displayed feature |
-| `plugin:draw:getActiveFeature` | none | `feature \| null` | Get active draw feature |
-| `plugin:draw:getFilesOn` | none | `string[]` | Get enabled draw files |
-| `plugin:layers:populateCogScale` | `layerName` | `true` | Update COG scale UI |
+| `plugin:aoi:getCurrentSelection` | none | `{ feature: Feature, source: string, label: string } \| null` | The chosen area, or null when there is none |
+
+<!-- /bus -->
+
+#### Comparison
+
+<!-- bus:plugin:comparison:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:comparison:startWithDates` | `TimeWindow` | Open the panel comparing dates |
+| `plugin:comparison:startWithLayer` | `{ layerId: LayerId }` | Open the panel comparing layers, with this one on the left |
+
+<!-- /bus -->
+
+#### Feature Popup
+
+<!-- bus:plugin:feature-popup:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:feature-popup:*` | `FeatureSelection` | A popup button was pressed. The mission names the event |
+
+<!-- /bus -->
+
+#### Fetch Stats
+
+<!-- bus:plugin:fetch-stats:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:fetch-stats:analysisProgress` | `{ done: number, total: number }` | How many layers have answered so far. The first one, with `done` at 0, marks the start |
+| `plugin:fetch-stats:analysisReady` | `{ analysisData: object }` | Every layer has answered. `analysisData` is keyed by layer display name |
+| `plugin:fetch-stats:analysisSkipped` | `{ reason: 'no-eligible-layers' }` | Nothing was fetched, and why |
+
+<!-- /bus -->
+
+#### Fetch Timeseries
+
+<!-- bus:plugin:fetch-timeseries:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:fetch-timeseries:fetch` | `FeatureSelection` | Fetch and chart the time series of a feature. Named by a mission's popup button |
+| `plugin:fetch-timeseries:seriesCleared` | `{ chartId: string }` | The time series shown is no longer current |
+| `plugin:fetch-timeseries:seriesReady` | `Chart` | A time series arrived |
+
+<!-- /bus -->
+
+#### Layer Filter
+
+<!-- bus:plugin:layerfilter:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:layerfilter:changed` | `{ themeId: string, selections: object, matchedLayerUUIDs: LayerId[] }` | The filter selection changed. `selections` is keyed by filter id |
+
+<!-- /bus -->
+
+#### Layer Filter Themes
+
+<!-- bus:plugin:layerfilterthemes:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:layerfilterthemes:selectedThemeChanged` | `{ themeId: string, initial?: boolean }` | A theme was selected. `initial` marks the one selected on load, before the user chose |
+
+<!-- /bus -->
+
+#### Layer Manager
+
+<!-- bus:plugin:layermanager:event -->
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `plugin:layermanager:ready` | `{ timestamp: number }` | The panel is mounted |
+
+<!-- /bus -->
+
+<!-- bus:plugin:layermanager:command -->
+
+| Provider | Params | Returns | Description |
+|----------|--------|---------|-------------|
+| `plugin:layermanager:refresh` | none | `true` | Read the layers again and redraw the panel |
+
+<!-- /bus -->
+
+### Classic Tools
+
+<!-- bus:plugin:draw:command -->
+
+| Provider | Params | Returns | Description |
+|----------|--------|---------|-------------|
+| `plugin:draw:getActiveFeature` | none | `Feature \| null` | Get active draw feature |
+| `plugin:draw:getFilesOn` | none | `(string \| number)[]` | Get enabled draw files |
+
+<!-- /bus -->
+
+<!-- bus:plugin:info:command -->
+
+| Provider | Params | Returns | Description |
+|----------|--------|---------|-------------|
+| `plugin:info:getCurrentFeature` | none | `{ layerName: LayerId, feature: any } \| null` | Get currently displayed feature |
+| `plugin:info:showFeature` | `{ layerName: LayerId, layer: any }` | `boolean` | Bundled plugins only. Show feature in InfoTool |
+
+<!-- /bus -->
+
+<!-- bus:plugin:layers:command -->
+
+| Provider | Params | Returns | Description |
+|----------|--------|---------|-------------|
+| `plugin:layers:populateCogScale` | `LayerId` | `true` | Update COG scale UI |
+
+<!-- /bus -->
+
+---
+
+## Shared Types
+
+Names used in the tables above.
+
+<!-- bus:types -->
+
+| Type | Shape |
+|------|-------|
+| `BasemapGroup` | `{ id: string, name: string, state: 'on' \| 'off' \| 'mixed', children?: { id: string, name: string, state: 'on' \| 'off' \| 'mixed' }[] }` |
+| `Bounds` | `[[number, number], [number, number]]` |
+| `Chart` | `{ chartId: string, title: string, subtitle?: string, cadence?: 'hour' \| 'day' \| 'month' \| 'year', series: { id: string, label: string, points: { x: string \| number, y: number \| null }[], style?: 'line' \| 'area' \| 'bar', color?: string, unit?: string, displayLabel?: string, title?: string }[], meta?: { sourcePlugin?: string, layerName?: string, featureId?: string \| number } }` |
+| `CogCapabilities` | `{ hasColormap: boolean, canChangeColormap: boolean, colormapModified?: boolean }` |
+| `CommandResult` | `{ ok: true, state: 'collapsed' \| 'expanded' \| 'iconified' \| 'focused' \| 'unloaded' \| 'hidden' \| 'visible', changed: boolean } \| { ok: false, reason: 'bad-request' \| 'not-found' \| 'state-not-allowed' \| 'no-visible-state' \| 'layout-inactive' \| 'load-failed' \| 'transition-failed' }` |
+| `DateTime` | `string` |
+| `Duration` | `{ years: number, months: number, weeks: number, days: number, hours: number, minutes: number, seconds: number }` |
+| `EpochMs` | `number` |
+| `Feature` | `{ type: 'Feature', geometry: object \| null, properties: object \| null }` |
+| `FeatureSelection` | `{ feature: Feature, layerId?: LayerId \| null, latlng?: LatLng \| null }` |
+| `LatLng` | `{ lat: number, lng: number }` |
+| `LatLngLike` | `LatLng \| [number, number] \| [number, number, number]` |
+| `LayerDataCoverage` | `{ outOfDataRange: boolean, kind: 'continuous' \| 'sparse' \| null, spans: { start: EpochMs, end: EpochMs, at?: EpochMs, unit?: 'year' \| 'month' \| 'day' \| 'hour' }[] \| null, requestedWindow: { start: EpochMs, end: EpochMs } \| null, periodic: boolean }` |
+| `LayerId` | `string` |
+| `LayerLegend` | `{ type: 'gradient' \| 'categorical' \| 'text' \| 'none', stops: string[] \| null, min: number \| null, max: number \| null, unit: { label: string } \| null, swatches: { color: string, label: string }[] \| null, colormap: string \| null }` |
+| `LayerRuns` | `{ runs: string[], selected: string \| null, step: string, leadRange: [number, number] \| null, lead: any }` |
+| `LayerTreeNode` | `{ kind: 'group', id: LayerId, children: LayerTreeNode[] } \| { kind: 'layer', id: LayerId }` |
+| `MapPopupRequest` | `{ latlng: LatLng, title?: string, html?: string, primaryAction?: { label: string }, secondaryAction?: { label: string } }` |
+| `PanelInfo` | `{ id: string, position: string, state: 'collapsed' \| 'expanded' \| 'iconified' \| 'focused', toolIds: string[] }` |
+| `PluginInfo` | `{ id: string, state: 'unloaded' \| 'hidden' \| 'visible' }` |
+| `TemporalExtent` | `{ start: DateTime \| null, end: DateTime \| null, interval: Duration \| null, periodAnchor: DateTime \| null }` |
+| `TimeWindow` | `{ startTime: DateTime \| null, endTime: DateTime \| null, currentTime: DateTime \| null }` |
+
+<!-- /bus -->
 
 ---
 
@@ -632,7 +982,7 @@ console.log(`Current mission: ${missionPath}`)
 
 Events and providers follow a namespace:action pattern:
 
-- **Core namespaces**: `map:`, `layers:`, `time:`, `globe:`, `panels:`, `plugins:`, `app:`
+- **Core namespaces**: `map:`, `layer:`, `layers:`, `time:`, `globe:`, `panels:`, `plugins:`, `app:`, `tool:`, `feature:`, `legend:`, `websocket:`
 - **Plugin namespaces**: `plugin:pluginName:`
 - **Custom namespaces**: `custom:yourNamespace:`
 
@@ -641,6 +991,41 @@ Examples:
 - `layer:visibilityChange` - Core layer event
 - `plugin:draw:getActiveFeature` - DrawTool plugin provider
 - `custom:analytics:trackEvent` - Custom event for external integration
+
+---
+
+## Declaring a Channel
+
+Every channel used in this repository is declared, with what it carries and what it is for. The tables on this page are written from those declarations, and [Event Bus Connections](/apis/javascript/event-bus-connections) lists who uses each one.
+
+A plugin declares its channels in its `config.json`, next to its `id`:
+
+```json
+{
+    "id": "myplugin",
+    "events": {
+        "picked": { "type": "FeatureSelection", "doc": "The user picked a feature" },
+        "cleared": { "payload": "{ reason: string }", "doc": "The selection was removed" }
+    },
+    "commands": {
+        "getPicked": { "result": "Feature | null", "doc": "The feature last picked" }
+    }
+}
+```
+
+- `type` names one of the [shared types](#shared-types), and what is sent is checked against it. For a command it describes the params.
+- `payload`, `params` and `result` are text for these docs, and are not checked.
+
+Core channels are declared in `src/essence/mmgisAPI/contract/channels/`. After changing a declaration, run `npm run docs:bus` to update the docs. The unit tests fail when a channel is used but not declared, or when the docs are out of date.
+
+In development, a message that does not match its declaration is still delivered, and the browser console says what is wrong:
+
+```
+[mmgisAPI] emit "layers:orderChanged": order: Invalid input: expected array, received undefined
+[mmgisAPI] emit "plugin:myplugin:picked": feature.onClick: cannot be copied to another window
+```
+
+Plugins are meant to run in their own iframes later, where only data that can be copied gets through. A core channel that cannot meet this yet is marked "Bundled plugins only" above. Names starting with `custom:` are never checked. Production builds check nothing.
 
 ---
 
@@ -753,18 +1138,18 @@ function initProviders() {
 }
 ```
 
-### 4. Use `this.api` for Auto-Namespacing
+### 4. Use the Scoped API for Your Own Names
 
-Tools have a scoped API automatically injected as `this.api`. Use it for emitting events and providing handlers:
+Use the scoped API to emit events and provide handlers:
 
 ```javascript
-// In your tool - this.api is auto-injected by ToolController
-this.api.emit('updated', data)           // -> 'plugin:mytool:updated'
-this.api.provide('getData', () => myData) // -> 'plugin:mytool:getData'
+const api = window.mmgisAPI.forPlugin('mytool')
+api.emit('updated', data)            // -> 'plugin:mytool:updated'
+api.provide('getData', () => myData) // -> 'plugin:mytool:getData'
 
 // For subscribing/requesting, use mmgisAPI directly with full paths
 window.mmgisAPI.on('layer:visibilityChange', handler)
-window.mmgisAPI.request('plugin:draw:getData')
+window.mmgisAPI.request('plugin:draw:getActiveFeature')
 ```
 
 See [Plugin Scoped API](#plugin-scoped-api) for full details.
@@ -794,6 +1179,8 @@ L_.unsubscribeOnLayerToggle('MyPlugin')
 const unsub = window.mmgisAPI.on('layer:visibilityChange', handler)
 unsub() // to unsubscribe
 ```
+
+These are not the same: `layer:visibilityChange` fires only when a layer is switched in the Layers or Layer Manager panel, while `L_.subscribeOnLayerToggle` also hears changes made by core.
 
 ### From `document.addEventListener` with CustomEvents
 
