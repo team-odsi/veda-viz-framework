@@ -284,8 +284,8 @@ describe('announcing an opacity change', () => {
 
     const change = (layerId, opacity) => ['layers:opacityChanged', { layerId, opacity }]
 
-    test('a request announces the change once', () => {
-        expect(providers['layers:setOpacity']({ layerUUID: 'a', opacity: 0.5 })).toBe(true)
+    test.each(['layerId', 'layerUUID'])('a request naming the layer in %s announces the change once', (field) => {
+        expect(providers['layers:setOpacity']({ [field]: 'a', opacity: 0.5 })).toBe(true)
         expect(announced).toEqual([change('a', 0.5)])
     })
 

@@ -17,6 +17,15 @@ import {
 const oneOrAll = (one: z.ZodType) =>
     z.union([one.nullable(), z.record(z.string(), one.nullable())])
 
+/** The params of a command about one layer. */
+const forLayer = (params: z.ZodRawShape) =>
+    z
+        .object({ layerId: LayerId.optional(), layerUUID: LayerId.optional(), ...params })
+        .refine((sent) => sent.layerId ?? sent.layerUUID, 'expected a layerId')
+
+/** `layerName` holds the same id, for listeners that read it. */
+const changedLayer = { layerId: LayerId, layerName: LayerId }
+
 export const LAYER_CHANNELS: Record<string, ChannelDef> = {
     'layer:visibilityChange': event({
         doc:
@@ -29,40 +38,28 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         doc: "A layer's opacity changed, whatever changed it",
         payload: z.strictObject({ layerId: LayerId, opacity: z.number() }),
     }),
-    'layer:cogColormapChange': event({
-        doc: "A layer's colormap was changed in the Layer Manager panel",
-        payload: z.strictObject({ layerName: LayerId, colormap: z.string() }),
-    }),
-    'layer:cogRescaleChange': event({
-        doc: "A layer's color range was changed in the Layer Manager panel",
-        payload: z.strictObject({ layerName: LayerId, min: z.number(), max: z.number() }),
-    }),
-    'layer:refreshStatusChange': event({
-        doc: 'Asks panels that list layers to read them again',
-        payload: none,
-    }),
-    'layer:listedChange': event({
+    'layers:listedSetChanged': event({
         doc:
             'The layers shown in layer lists changed. `listed` holds `false` for each ' +
             'hidden layer; one that is absent is shown',
         payload: z.strictObject({ listed: z.record(z.string(), z.boolean()) }),
     }),
-    'layer:runChange': event({
+    'layers:runChanged': event({
         doc: 'A layer was pinned to another model run, whose data covers `start` to `end`',
         payload: z.strictObject({
-            layerName: LayerId,
+            layerId: LayerId,
             run: z.string(),
             start: DateTime.nullish(),
             end: DateTime.nullish(),
         }),
     }),
-    'layer:viewportLoaded': event({
+    'layers:viewportLoaded': event({
         doc:
             'deck.gl only. Fired when every tile a vector tile layer draws for the ' +
             'view has loaded, each time that set of tiles changes. Until then the map ' +
             'may draw coarser parent tiles in their place, whose positions are less ' +
             'precise',
-        payload: z.strictObject({ layerName: LayerId }),
+        payload: z.strictObject({ layerId: LayerId }),
     }),
     'layers:listChanged': event({
         doc: 'A layer was added, removed or changed while the mission was running',
@@ -70,7 +67,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
     }),
     'layers:configChanged': event({
         doc: "A layer's configuration changed. `keys` names the settings that did",
-        payload: z.strictObject({ layerName: LayerId, keys: z.array(z.string()) }),
+        payload: z.strictObject({ ...changedLayer, keys: z.array(z.string()) }),
     }),
     'layers:orderChanged': event({
         doc:
@@ -81,7 +78,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
     'layers:loadStatusChanged': event({
         doc: 'A layer loaded for the first time, or failed before ever loading',
         payload: z.strictObject({
-            layerName: LayerId,
+            ...changedLayer,
             status: z.string(),
             message: z.string().nullable(),
         }),
@@ -90,7 +87,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         doc:
             'Whether a layer has data at the current time changed, or its data ' +
             'coverage did',
-        payload: z.strictObject({ layerName: LayerId, ...LayerDataCoverage.shape }),
+        payload: z.strictObject({ ...changedLayer, ...LayerDataCoverage.shape }),
     }),
     'layers:getAll': command({
         doc: 'Get all layer names',
@@ -123,14 +120,14 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         doc:
             "Change settings in a layer's configuration for this session. Call " +
             '`layers:refresh` to redraw it',
-        params: z.object({ layerUUID: LayerId, updates: z.looseObject({}) }),
+        params: forLayer({ updates: z.looseObject({}) }),
         result: z.boolean(),
     }),
     'layers:refresh': command({
         doc:
             'Redraw a layer with its current configuration. `false` when it cannot be ' +
             'refreshed',
-        params: z.object({ layerUUID: LayerId, options: z.looseObject({}).optional() }),
+        params: forLayer({ options: z.looseObject({}).optional() }),
         result: z.unknown(),
     }),
     'layers:toggle': command({
@@ -150,7 +147,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
     }),
     'layers:setOpacity': command({
         doc: "Set a layer's opacity. `false` for an unknown layer",
-        params: z.object({ layerUUID: LayerId, opacity: z.number() }),
+        params: forLayer({ opacity: z.number() }),
         result: z.boolean(),
     }),
     'layers:getListed': command({
@@ -265,7 +262,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
         doc:
             'Pin a layer to one of its model runs. `false` when it does not offer ' +
             'that run',
-        params: z.object({ layerUUID: LayerId, run: z.string() }),
+        params: forLayer({ run: z.string() }),
         result: z.boolean(),
     }),
     'layers:getBounds': command({
@@ -306,7 +303,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
             "One ramp's colors as CSS strings, as the layer's sources define it " +
             '(bundled ramp first, then its TiTiler); `_r` answers the ramp reversed. ' +
             '`null` for a ramp no source holds',
-        params: z.object({ layerUUID: LayerId, colormap: z.string() }),
+        params: forLayer({ colormap: z.string() }),
         result: z.array(z.string()).nullable(),
     }),
     'layers:setColormap': command({
@@ -318,8 +315,7 @@ export const LAYER_CHANNELS: Record<string, ChannelDef> = {
             'change, a ramp not in its `layers:getColormaps` list, an empty change, ' +
             'or a `min`/`max` that is not two numbers with `min < max` (sent with a ' +
             'ramp, the ramp is refused too)',
-        params: z.object({
-            layerUUID: LayerId,
+        params: forLayer({
             colormap: z.string().nullish(),
             min: z.number().nullish(),
             max: z.number().nullish(),

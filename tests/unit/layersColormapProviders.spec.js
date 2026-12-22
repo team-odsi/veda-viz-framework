@@ -104,7 +104,7 @@ describe('layers:setColormap', () => {
             'plasma_r'
         )
         expect(configChanges).toEqual([
-            { layerName: 'Displacement', keys: ['currentCogColormap'] },
+            { layerId: 'Displacement', layerName: 'Displacement', keys: ['currentCogColormap'] },
         ])
     })
 

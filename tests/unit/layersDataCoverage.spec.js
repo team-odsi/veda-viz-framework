@@ -64,6 +64,7 @@ describe('L_.setLayerDataCoverage', () => {
 
         expect(L_.layers.dataCoverage['flood-uuid']).toEqual(outRecord())
         expect(emit).toHaveBeenCalledWith('layers:dataCoverageChanged', {
+            layerId: 'flood-uuid',
             layerName: 'flood-uuid',
             ...outRecord(),
         })

@@ -27,6 +27,8 @@ import {
 import {
     mmgisGetLayerBounds,
     mmgisGetTimeCurrent,
+    mmgisEmit,
+    mmgisProvide,
     mmgisRequest,
     mmgisRequestIfProvided,
     mmgisOnDataCoverageChanged,
@@ -239,13 +241,13 @@ export function MMGISLayerManagerAdapter() {
     // Core announces a layer's record whenever its verdict or coverage
     // changes, so this keeps each row's warning current between refreshes.
     const applyCoverageChange = useCallback(
-        ({ layerName, outOfDataRange }: LayerDataCoverageChange) => {
-            if (!layerName) return
+        ({ layerId, outOfDataRange }: LayerDataCoverageChange) => {
+            if (!layerId) return
             for (const announced of inFlight.current) {
-                announced.set(layerName, outOfDataRange)
+                announced.set(layerId, outOfDataRange)
             }
             setLayers((rows) =>
-                withOutOfRange(rows, new Map([[layerName, outOfDataRange]])),
+                withOutOfRange(rows, new Map([[layerId, outOfDataRange]])),
             )
         },
         [],
@@ -275,14 +277,26 @@ export function MMGISLayerManagerAdapter() {
     }, [refresh])
 
     useMMGISEvent('layer:visibilityChange', refreshOnce)
-    useMMGISEvent('layer:refreshStatusChange', refresh)
     useMMGISEvent('layers:opacityChanged', refreshOnce)
-    useMMGISEvent('layer:listedChange', refresh)
+    useMMGISEvent('layers:listedSetChanged', refresh)
     useMMGISEvent('layers:configChanged', refresh)
-    useMMGISEvent('layer:runChange', refresh)
+    useMMGISEvent('layers:runChanged', refresh)
     useMMGISEvent('time:changed', refreshLeads)
     useMMGISEvent('layers:listChanged', refresh)
     useMMGISEvent('layers:orderChanged', refresh)
+
+    useEffect(
+        () =>
+            mmgisProvide('plugin:layermanager:refresh', async () => {
+                await refresh()
+                return true
+            }),
+        [refresh],
+    )
+    // After the effect above, so that whoever hears this can ask for a refresh.
+    useEffect(() => {
+        mmgisEmit('plugin:layermanager:ready', { timestamp: Date.now() })
+    }, [])
 
     const onMove = useCallback(
         (id: string, overId: string, placement: Placement) => {

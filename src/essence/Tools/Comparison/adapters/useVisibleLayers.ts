@@ -36,11 +36,7 @@ export const useVisibleLayers = (): VisibleLayers => {
     useMMGISHandlerReady('layers:getAllConfigs', refresh)
 
     useEffect(() => {
-        const cleanups = [
-            mmgisOn('layer:visibilityChange', refresh),
-            mmgisOn('layer:refreshStatusChange', refresh),
-        ]
-        return () => cleanups.forEach((off) => off())
+        return mmgisOn('layer:visibilityChange', refresh)
     }, [refresh])
 
     return state

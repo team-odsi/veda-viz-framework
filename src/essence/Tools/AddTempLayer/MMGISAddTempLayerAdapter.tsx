@@ -44,11 +44,11 @@ export function MMGISAddTempLayerAdapter() {
         () =>
             mmgisOn('layers:loadStatusChanged', (payload) => {
                 const p = payload as {
-                    layerName?: string
+                    layerId?: string
                     status?: string
                     message?: string | null
                 }
-                if (!p?.layerName || p.layerName !== lastAddedRef.current) return
+                if (!p?.layerId || p.layerId !== lastAddedRef.current) return
                 setEngineError(
                     p.status === 'error'
                         ? p.message ||

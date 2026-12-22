@@ -106,12 +106,12 @@ test.describe('handlers', () => {
         const { requests, emitCalls } = setupMock({ 'layers:setOpacity': true })
         await setOpacity('layerA', 0.5)
         expect(requests).toEqual([
-            { name: 'layers:setOpacity', params: { layerUUID: 'layerA', opacity: 0.5 } },
+            { name: 'layers:setOpacity', params: { layerId: 'layerA', opacity: 0.5 } },
         ])
         expect(emitCalls).toEqual([])
     })
 
-    test('setColormap hands the ramp to core, then announces and refreshes', async () => {
+    test('setColormap hands the ramp to core, then refreshes', async () => {
         const { requests, emitCalls } = setupMock({ 'layers:setColormap': true })
         let refreshCalled = false
         await setColormap('layerA', 'viridis_r', () => { refreshCalled = true })
@@ -119,30 +119,24 @@ test.describe('handlers', () => {
         expect(requests).toEqual([
             {
                 name: 'layers:setColormap',
-                params: { layerUUID: 'layerA', colormap: 'viridis_r' },
+                params: { layerId: 'layerA', colormap: 'viridis_r' },
             },
         ])
-        expect(emitCalls).toContainEqual({
-            event: 'layer:cogColormapChange',
-            payload: { layerName: 'layerA', colormap: 'viridis_r' },
-        })
+        expect(emitCalls).toEqual([])
         expect(refreshCalled).toBe(true)
     })
 
-    test('setRescale hands the bounds to core, then announces', async () => {
+    test('setRescale hands the bounds to core', async () => {
         const { requests, emitCalls } = setupMock({ 'layers:setColormap': true })
         await setRescale('layerA', 0, 5, () => {})
 
         expect(requests).toEqual([
             {
                 name: 'layers:setColormap',
-                params: { layerUUID: 'layerA', min: 0, max: 5 },
+                params: { layerId: 'layerA', min: 0, max: 5 },
             },
         ])
-        expect(emitCalls).toContainEqual({
-            event: 'layer:cogRescaleChange',
-            payload: { layerName: 'layerA', min: 0, max: 5 },
-        })
+        expect(emitCalls).toEqual([])
     })
 
     test('a change core refuses is neither announced nor refreshed', async () => {
@@ -460,7 +454,7 @@ test.describe('selectRun', () => {
         const { requests, emitCalls } = setupMock({ 'layers:setRun': true })
         expect(await selectRun('fc', '2026-09-21T06:00:00')).toBe(true)
         expect(requests).toEqual([
-            { name: 'layers:setRun', params: { layerUUID: 'fc', run: '2026-09-21T06:00:00' } },
+            { name: 'layers:setRun', params: { layerId: 'fc', run: '2026-09-21T06:00:00' } },
         ])
         expect(emitCalls).toEqual([])
     })

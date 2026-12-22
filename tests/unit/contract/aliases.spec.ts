@@ -19,3 +19,33 @@ describe('old names', () => {
         expect(Object.keys(ALIASES).filter((name) => declared.has(name))).toEqual([])
     })
 })
+
+/** What each old name carried, beside what its channel carries now. */
+const PAYLOADS: Array<[string, unknown, unknown]> = [
+    [
+        'layer:opacityChange',
+        { layerName: 'a', opacity: 0.5 },
+        { layerId: 'a', opacity: 0.5 },
+    ],
+    ['layer:listedChange', { listed: { a: false } }, { listed: { a: false } }],
+    [
+        'layer:runChange',
+        { layerName: 'a', run: 'r', start: null, end: null },
+        { layerId: 'a', run: 'r', start: null, end: null },
+    ],
+    ['layer:viewportLoaded', { layerName: 'a' }, { layerId: 'a' }],
+]
+
+describe.each(PAYLOADS)('%s', (name, old, current) => {
+    const { to, toNew = (data) => data, toOld = (data) => data } = ALIASES[name] ?? {}
+
+    test('is sent on with the current payload', () => {
+        expect(toNew(old)).toEqual(current)
+        const channel = CHANNELS[to]
+        expect(channel.kind === 'event' && channel.payload.safeParse(current).success).toBe(true)
+    })
+
+    test('is heard with the payload it always had', () => {
+        expect(toOld(current)).toEqual(old)
+    })
+})

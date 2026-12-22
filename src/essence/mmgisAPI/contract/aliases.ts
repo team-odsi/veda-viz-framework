@@ -20,7 +20,11 @@ const layerIdRenamed = {
 }
 
 export const ALIASES: Record<string, Alias> = {
+    'layer:listedChange': { to: 'layers:listedSetChanged' },
     'layer:opacityChange': { to: 'layers:opacityChanged', ...layerIdRenamed },
+    'layer:refreshStatusChange': { to: 'plugin:layermanager:refresh' },
+    'layer:runChange': { to: 'layers:runChanged', ...layerIdRenamed },
+    'layer:viewportLoaded': { to: 'layers:viewportLoaded', ...layerIdRenamed },
 }
 
 export const findAlias = (name: string): Alias | undefined =>
