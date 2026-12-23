@@ -385,7 +385,7 @@ describe('TimelineAdapter layer navigation', () => {
         expect(navButton('next date')).not.toBeNull()
         // Nothing of the basemap's own to move through.
         expect(
-            container.querySelector('[aria-label^="Basemap:"]')
+            container.querySelector('button[aria-label^="Basemap:"]')
         ).toBeNull()
     })
 
@@ -484,6 +484,22 @@ describe('TimelineAdapter layer navigation', () => {
 
         expect(document.querySelector('.timeline-info-tooltip-portal')).toBeNull()
         expect(document.activeElement).toBe(infoButton)
+    })
+
+    test('the help popover lists the controls as five numbered items', () => {
+        act(() => {
+            container
+                .querySelector<HTMLButtonElement>(
+                    '[aria-label="Timeline controls help"]'
+                )!
+                .click()
+        })
+
+        const content = document.querySelector('.timeline-info-tooltip-content')
+        expect(content?.querySelector('strong')?.textContent).toBe(
+            'Timeline Controls'
+        )
+        expect(content?.querySelectorAll('ol > li')).toHaveLength(5)
     })
 })
 

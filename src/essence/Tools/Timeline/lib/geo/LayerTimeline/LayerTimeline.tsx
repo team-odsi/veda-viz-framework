@@ -7,6 +7,8 @@ import {
     shortestStepMs,
     stepIndexAtOrBefore,
 } from '../../utils/duration'
+import type { Duration } from '../../utils/duration'
+import { formatSpanBounds } from '../../utils/timeUtils'
 
 export interface LayerTimelineProps {
     layer: LayerTimeData
@@ -202,15 +204,19 @@ function drawnBars(
     return bars
 }
 
-/** What a box's tooltip names it: its period, or the periods it runs across. */
-function barLabel(bar: DrawnBar): string {
-    if (bar.first === bar.last)
-        return bar.first.label
-            ? bar.first.label
-            : `${bar.first.start.toISOString()} to ${bar.first.end.toISOString()}`
-    const from = bar.first.label ?? bar.first.start.toISOString()
-    const to = bar.last.label ?? bar.last.end.toISOString()
-    return `${from} to ${to}`
+/**
+ * What a box is named on hover: its period, or the periods it runs across.
+ * A span without a label of its own is named by its bounds, at the precision
+ * of the layer's cadence.
+ */
+function barLabel(bar: DrawnBar, interval?: Duration): string {
+    if (bar.first === bar.last && bar.first.label) return bar.first.label
+    const [start, end] = formatSpanBounds(
+        bar.first.start,
+        bar.last.end,
+        interval
+    )
+    return `${bar.first.label ?? start} to ${bar.last.label ?? end}`
 }
 
 /**
@@ -242,6 +248,8 @@ export const LayerTimeline: React.FC<LayerTimelineProps> = React.memo(({
                     (dx) => dx - half > x && dx + half < x + width
                 )
 
+                const label = barLabel(bar, layer.navigation?.interval)
+
                 return (
                     <React.Fragment key={index}>
                         <rect
@@ -253,13 +261,12 @@ export const LayerTimeline: React.FC<LayerTimelineProps> = React.memo(({
                             style={{ fill: barFill(layer.color) }}
                             rx={4}
                             className="layer-time-range"
-                        >
-                            <title>
-                                {layer.displayName}
-                                {'\n'}
-                                {barLabel(bar)}
-                            </title>
-                        </rect>
+                            role="img"
+                            aria-label={`${layer.displayName}: ${label}`}
+                            /* Read by the chart's hover readout */
+                            data-layer={layer.displayName}
+                            data-bounds={label}
+                        />
                         {pinched.length > 0 && (
                             // One path for every division on screen, rather
                             // than an element each.

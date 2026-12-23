@@ -144,6 +144,12 @@ To run several deployments concurrently, for example one per git worktree, see t
 
 ---
 
+## Acknowledgements
+
+VEDA Visualization Framework is built on [MMGIS](https://github.com/NASA-AMMOS/MMGIS) (Multi-Mission Geographic Information System), developed by NASA's Jet Propulsion Laboratory as part of the [AMMOS](https://ammos.nasa.gov/) project. We thank the MMGIS team for the years of work that made this framework possible.
+
+---
+
 ### License: Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
 Copyright (c) 2024, California Institute of Technology ("Caltech"). U.S. Government sponsorship acknowledged.
