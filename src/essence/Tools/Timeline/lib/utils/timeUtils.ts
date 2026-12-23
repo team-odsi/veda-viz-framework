@@ -1,5 +1,6 @@
 import moment from 'moment'
 import type { TimeMode, TimeRange } from '../types'
+import type { Duration } from './duration'
 
 /**
  * Calculate the appropriate time step based on the time mode
@@ -184,6 +185,14 @@ export function formatDateByMode(date: Date, mode: TimeMode): string {
     }
 }
 
+/** How the timeline names an instant: to the minute, in UTC. */
+export const INSTANT_FORMAT = 'MMM D, YYYY · HH:mm [UTC]'
+
+/** An instant as the header, the scrubber and the hover readout name it. */
+export function formatInstant(date: Date): string {
+    return moment.utc(date).format(INSTANT_FORMAT)
+}
+
 /**
  * Move an instant by whole time-mode units, in UTC. Local calendar arithmetic
  * would make a step across the viewer's daylight-saving boundary 23 or 25
@@ -359,6 +368,39 @@ const LABEL_FORMAT: Record<ListedUnit, string> = {
     month: 'YYYY-MM',
     day: 'YYYY-MM-DD',
     hour: 'YYYY-MM-DD HH:00',
+}
+
+/**
+ * The unit a continuous span's bounds are named in. A layer's cadence gives
+ * the finest unit it counts in, so `P16D` reads in days and `PT3H` in hours.
+ * Without one, it is the finest unit at which either bound is off a whole
+ * period: a non-zero hour, then a day past the 1st, then a month past January.
+ */
+function boundsUnit(start: Date, end: Date, interval?: Duration): ListedUnit {
+    if (interval) {
+        if (interval.hours || interval.minutes || interval.seconds)
+            return 'hour'
+        if (interval.days || interval.weeks) return 'day'
+        return interval.months ? 'month' : 'year'
+    }
+    const ends = [start, end]
+    if (ends.some((d) => d.getUTCHours() !== 0)) return 'hour'
+    if (ends.some((d) => d.getUTCDate() !== 1)) return 'day'
+    if (ends.some((d) => d.getUTCMonth() !== 0)) return 'month'
+    return 'year'
+}
+
+/**
+ * A continuous span's two bounds in UTC, both at the precision of the
+ * layer's cadence, or of the bounds themselves where it declares none.
+ */
+export function formatSpanBounds(
+    start: Date,
+    end: Date,
+    interval?: Duration
+): [string, string] {
+    const format = LABEL_FORMAT[boundsUnit(start, end, interval)]
+    return [moment.utc(start).format(format), moment.utc(end).format(format)]
 }
 
 /**

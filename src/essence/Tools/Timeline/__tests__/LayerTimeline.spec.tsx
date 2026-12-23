@@ -87,19 +87,7 @@ describe('LayerTimeline', () => {
             ])
         )
 
-        expect(rect.querySelector('title')?.textContent).toBe(
-            'Sparse Layer\n2020-03-04'
-        )
-    })
-
-    test('spells out an unlabelled span from its start to its end', () => {
-        const [rect] = render(
-            layerWith([{ start: YEAR_START, end: YEAR_END }])
-        )
-
-        expect(rect.querySelector('title')?.textContent).toBe(
-            `Sparse Layer\n${YEAR_START.toISOString()} to ${YEAR_END.toISOString()}`
-        )
+        expect(rect.getAttribute('aria-label')).toBe('Sparse Layer: 2020-03-04')
     })
 
     /**
@@ -228,8 +216,8 @@ describe('LayerTimeline', () => {
     test('names a joined box from its first period to its last', () => {
         const [rect] = render(layerWith([hour(0), hour(3), hour(7)]))
 
-        expect(rect.querySelector('title')?.textContent).toBe(
-            'Sparse Layer\n2020-01-01T00 to 2020-01-01T07'
+        expect(rect.getAttribute('aria-label')).toBe(
+            'Sparse Layer: 2020-01-01T00 to 2020-01-01T07'
         )
     })
 
@@ -249,8 +237,8 @@ describe('LayerTimeline', () => {
         const rects = render(layerWith([hour(7), hour(0), hour(3)]))
 
         expect(rects).toHaveLength(1)
-        expect(rects[0].querySelector('title')?.textContent).toBe(
-            'Sparse Layer\n2020-01-01T00 to 2020-01-01T07'
+        expect(rects[0].getAttribute('aria-label')).toBe(
+            'Sparse Layer: 2020-01-01T00 to 2020-01-01T07'
         )
     })
 
@@ -342,6 +330,83 @@ describe('LayerTimeline divisions and edges', () => {
     }
 
     const bars = () => Array.from(container.querySelectorAll('rect'))
+
+    /** The bounds the one bar is named by on hover. */
+    const hoverBounds = (time: LayerTimeConfig) => {
+        render(
+            periodic({ enabled: true, ...time }),
+            scaleOver('2020-01-01T00:00:00Z', '2021-01-01T00:00:00Z')
+        )
+        return bars()[0].getAttribute('data-bounds')
+    }
+
+    test.each([
+        ['PT1H', '2020-03-03 00:00 to 2020-03-08 13:00'],
+        ['PT3H', '2020-03-03 00:00 to 2020-03-08 13:00'],
+        ['P1D', '2020-03-03 to 2020-03-08'],
+        ['P16D', '2020-03-03 to 2020-03-08'],
+        ['P1M', '2020-03 to 2020-03'],
+        ['P1Y', '2020 to 2020'],
+    ])('names the bounds of a %s layer at its cadence', (interval, label) => {
+        expect(
+            hoverBounds({
+                dataStartTime: '2020-03-03T00:00:00Z',
+                dataEndTime: '2020-03-08T13:45:10.250Z',
+                interval,
+            })
+        ).toBe(label)
+    })
+
+    test('names bounds on midnight by the day when no cadence is declared', () => {
+        expect(
+            hoverBounds({
+                dataStartTime: '2020-01-01T00:00:00Z',
+                dataEndTime: '2020-03-15T00:00:00Z',
+            })
+        ).toBe('2020-01-01 to 2020-03-15')
+    })
+
+    test('names both bounds to the hour when either falls off midnight', () => {
+        expect(
+            hoverBounds({
+                dataStartTime: '2020-01-01T00:00:00Z',
+                dataEndTime: '2020-01-02T06:00:00Z',
+            })
+        ).toBe('2020-01-01 00:00 to 2020-01-02 06:00')
+    })
+
+    test('names bounds on whole months and years by the month and the year', () => {
+        expect(
+            hoverBounds({
+                dataStartTime: '2020-02-01T00:00:00Z',
+                dataEndTime: '2020-06-01T00:00:00Z',
+            })
+        ).toBe('2020-02 to 2020-06')
+        expect(
+            hoverBounds({
+                dataStartTime: '2020-01-01T00:00:00Z',
+                dataEndTime: '2021-01-01T00:00:00Z',
+            })
+        ).toBe('2020 to 2021')
+    })
+
+    test('names a daily bound by its UTC day in a zone behind UTC', () => {
+        const zone = process.env.TZ
+        process.env.TZ = 'America/Los_Angeles'
+        try {
+            expect(new Date('2020-03-03T00:00:00Z').getDate()).toBe(2)
+            expect(
+                hoverBounds({
+                    dataStartTime: '2020-03-03T00:00:00Z',
+                    dataEndTime: '2020-03-08T00:00:00Z',
+                    interval: 'P1D',
+                })
+            ).toBe('2020-03-03 to 2020-03-08')
+        } finally {
+            if (zone === undefined) delete process.env.TZ
+            else process.env.TZ = zone
+        }
+    })
 
     test('divides a daily layer at every day', () => {
         const xScale = scaleOver('2020-03-01T00:00:00Z', '2020-03-15T00:00:00Z')
