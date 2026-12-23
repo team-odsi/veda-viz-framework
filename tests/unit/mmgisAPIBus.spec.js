@@ -7,6 +7,10 @@ import { test, expect, vi, afterEach } from 'vitest'
 vi.mock('../../src/essence/Basics/Viewer_/Viewer_', () => ({ default: {} }))
 
 import { mmgisAPI } from '../../src/essence/mmgisAPI/mmgisAPI'
+import { installBusCheck } from '../../src/essence/mmgisAPI/contract/hook'
+
+// These tests are about delivery, and use names no channel is declared under.
+installBusCheck(null)
 
 // The bus is a module-level singleton, so a subscription outliving its test is
 // heard by the next one. Collected here so a test that fails partway through

@@ -1,4 +1,5 @@
 {
+    "id": "feature-popup",
     "defaults": {
         "variables": {}
     },
@@ -24,5 +25,11 @@
     },
     "config": {
         "rows": []
+    },
+    "events": {
+        "*": {
+            "type": "FeatureSelection",
+            "doc": "A popup button was pressed. The mission names the event"
+        }
     }
 }

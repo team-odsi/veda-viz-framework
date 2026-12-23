@@ -9,6 +9,7 @@ vi.mock('../../../src/pre/tools', () => ({
 }))
 
 import { mmgisAPI, mmgisAPI_ } from '../../../src/essence/mmgisAPI/mmgisAPI'
+import { withoutBusCheck } from '../contract/strictBusCheck'
 import ToolControllerModern_ from '../../../src/essence/Basics/ToolController_/ToolControllerModern_'
 
 beforeEach(() => {
@@ -40,14 +41,14 @@ test('getAll returns the public projection', async () => {
     expect(plugins).toContainEqual({ id: 'FakeTool', state: 'unloaded' })
 })
 
-test('a malformed payload is a bad-request', async () => {
+test('a malformed payload is a bad-request', withoutBusCheck(async () => {
     expect(await mmgisAPI.request('plugins:hide')).toEqual({ ok: false, reason: 'bad-request' })
     expect(await mmgisAPI.request('plugins:hide', {})).toEqual({ ok: false, reason: 'bad-request' })
     expect(await mmgisAPI.request('plugins:hide', { pluginId: 42 }))
         .toEqual({ ok: false, reason: 'bad-request' })
     expect(await mmgisAPI.request('plugins:setState', { pluginId: 'FakeTool' }))
         .toEqual({ ok: false, reason: 'bad-request' })
-})
+}))
 
 test('setState with a well-formed but unrecognised state is a bad-request', async () => {
     expect(await mmgisAPI.request('plugins:setState', { pluginId: 'FakeTool', state: 'sideways' }))
@@ -108,7 +109,7 @@ test('setState can unload a loaded plugin, tearing down its instance', async () 
     expect(destroySpy).toHaveBeenCalled()
 })
 
-test('a refused command logs nothing', async () => {
+test('a refused command logs nothing', withoutBusCheck(async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -119,4 +120,4 @@ test('a refused command logs nothing', async () => {
 
     expect(warn).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
-})
+}))

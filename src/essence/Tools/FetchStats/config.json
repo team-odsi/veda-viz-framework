@@ -1,4 +1,5 @@
 {
+    "id": "fetch-stats",
     "defaults": {
         "variables": {}
     },
@@ -11,5 +12,19 @@
     },
     "config": {
         "rows": []
+    },
+    "events": {
+        "analysisProgress": {
+            "payload": "{ done: number, total: number }",
+            "doc": "How many layers have answered so far. The first one, with `done` at 0, marks the start"
+        },
+        "analysisReady": {
+            "payload": "{ analysisData: object }",
+            "doc": "Every layer has answered. `analysisData` is keyed by layer display name"
+        },
+        "analysisSkipped": {
+            "payload": "{ reason: 'no-eligible-layers' }",
+            "doc": "Nothing was fetched, and why"
+        }
     }
 }

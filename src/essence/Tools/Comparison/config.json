@@ -1,4 +1,5 @@
 {
+    "id": "comparison",
     "defaults": {
         "variables": {}
     },
@@ -34,5 +35,15 @@
         "startUnloaded": true,
         "width": 350,
         "height": 0
+    },
+    "events": {
+        "startWithLayer": {
+            "payload": "{ layerId: LayerId }",
+            "doc": "Open the panel comparing layers, with this one on the left"
+        },
+        "startWithDates": {
+            "payload": "TimeWindow, or nothing",
+            "doc": "Open the panel comparing dates"
+        }
     }
 }

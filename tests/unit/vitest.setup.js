@@ -1,3 +1,6 @@
+import { afterEach, expect } from "vitest";
+import { installStrictBusCheck, takeBusProblems } from "./contract/strictBusCheck";
+
 // Vitest setup for MMGIS unit tests (jsdom environment).
 //
 // jsdom already provides `window`, `document`, and the standard browser
@@ -14,6 +17,13 @@ if (typeof window !== "undefined") {
     }
     window.L.DomUtil = window.L.DomUtil || { setPosition() {} };
 }
+
+// A spec that sends something undeclared over the real event bus fails.
+installStrictBusCheck();
+// The bus and many callers swallow errors, so what was thrown is not enough.
+afterEach(() => {
+    expect(takeBusProblems(), "undeclared use of the event bus").toEqual([]);
+});
 
 // pdfjs-dist, reached through react-pdf whenever a spec transitively imports
 // Viewer_, calls `Promise.withResolvers()` while its module body runs. That
