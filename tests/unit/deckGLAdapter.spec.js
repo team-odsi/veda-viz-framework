@@ -48,7 +48,9 @@ vi.mock('maplibre-gl', async (importOriginal) => {
             this._canvas = document.createElement('canvas')
             this._popup = null
         }
-        addControl() {}
+        addControl(control, position) {
+            ;(this.controls ||= []).push([control, position])
+        }
         removeControl() {}
         on(type, handler) {
             ;(this._on ||= []).push([type, handler])
@@ -114,7 +116,23 @@ vi.mock('maplibre-gl', async (importOriginal) => {
             return this
         }
     }
-    return { ...actual, Map: MockMap, Popup: MockPopup }
+    class MockScaleControl {
+        constructor(options) {
+            this.options = options
+        }
+    }
+    class MockNavigationControl {
+        constructor(options) {
+            this.options = options
+        }
+    }
+    return {
+        ...actual,
+        Map: MockMap,
+        Popup: MockPopup,
+        ScaleControl: MockScaleControl,
+        NavigationControl: MockNavigationControl,
+    }
 })
 
 // A mapbox-gl exporting no Popup, which the adapter must still build a map on.
@@ -123,13 +141,20 @@ vi.mock('mapbox-gl', () => {
         constructor(options) {
             this.options = options
         }
-        addControl() {}
+        addControl(control, position) {
+            ;(this.controls ||= []).push([control, position])
+        }
         setStyle() {}
         on(type, handler) {
             ;(this._on ||= []).push([type, handler])
         }
     }
-    return { default: { Map: MapboxMapWithoutPopup } }
+    class MapboxScaleControl {
+        constructor(options) {
+            this.options = options
+        }
+    }
+    return { default: { Map: MapboxMapWithoutPopup, ScaleControl: MapboxScaleControl } }
 })
 
 function makeAdapter({ longitude = -120, latitude = 40, zoom = 5 } = {}) {
@@ -1037,6 +1062,129 @@ test.describe('DeckGLAdapter', () => {
                 extension: 'png',
                 width: 256,
                 height: 128,
+                scaleBar: null,
+                compass: null,
+            })
+        })
+
+        // The capture measures the bar the way the library's control does:
+        // the ground distance across 100 CSS px on the centre row, rounded
+        // down, with the length rescaled from CSS pixels to the image's.
+        test.describe('scale bar', () => {
+            const captureWith = async ({
+                controls,
+                provider = 'maplibre',
+                pitch = 0,
+                meters = 734000,
+                language,
+                containerWidth = 500,
+                containerHeight = 300,
+                canvasWidth = 1000,
+            }) => {
+                const adapter = makeAdapter()
+                adapter._viewState.pitch = pitch
+                adapter._isOverlayMode = true
+                adapter._basemapOptions = { provider, style: 'style://a', ...(controls ? { controls } : {}) }
+                const container = document.createElement('div')
+                Object.defineProperty(container, 'clientWidth', { value: containerWidth })
+                Object.defineProperty(container, 'clientHeight', { value: containerHeight })
+                adapter._container = container
+                const unprojected = []
+                let renderHandler = null
+                adapter._basemap = {
+                    once: (_type, handler) => { renderHandler = handler },
+                    triggerRepaint: () => renderHandler(),
+                    getCanvas: () => ({
+                        width: canvasWidth,
+                        height: 400,
+                        toBlob: (callback, type) => callback(new Blob(['x'], { type })),
+                    }),
+                    unproject: (point) => {
+                        unprojected.push(point)
+                        return { distanceTo: () => meters }
+                    },
+                    getLanguage: () => language,
+                }
+                return { bar: (await adapter.captureScreenshot()).scaleBar, unprojected }
+            }
+
+            test('measures 100 px across the centre row and reports the length in image pixels', async () => {
+                const { bar, unprojected } = await captureWith({ controls: { scaleBar: { show: true } } })
+                expect(unprojected).toEqual([[200, 150], [300, 150]])
+                expect(bar.label).toBe('500 km')
+                // 100 px * 500 / 734 on screen, doubled for a 1000 px image of a 500 px map.
+                expect(bar.widthPx).toBeCloseTo((100 * 500 * 2) / 734, 6)
+            })
+
+            test('takes its units from the config', async () => {
+                const { bar } = await captureWith({
+                    controls: { scaleBar: { show: true, units: 'imperial' } },
+                    meters: 1000,
+                })
+                expect(bar.label).toBe('3000 ft')
+            })
+
+            test('a Mapbox basemap labels in the map language, as its control does', async () => {
+                const controls = { scaleBar: { show: true } }
+                const mapbox = await captureWith({ controls, provider: 'mapbox', meters: 1500000, language: 'en' })
+                const maplibre = await captureWith({ controls, provider: 'maplibre', meters: 1500000, language: 'en' })
+                expect(mapbox.bar.label).toBe('1,000 km')
+                expect(maplibre.bar.label).toBe('1000 km')
+                expect(mapbox.bar.widthPx).toBe(maplibre.bar.widthPx)
+            })
+
+            test('is null without a configured bar, and measures nothing', async () => {
+                for (const controls of [undefined, { scaleBar: { show: false } }]) {
+                    const { bar, unprojected } = await captureWith({ controls })
+                    expect(bar).toBeNull()
+                    expect(unprojected).toEqual([])
+                }
+            })
+
+            test('is null when the view is tilted past 10 degrees', async () => {
+                const controls = { scaleBar: { show: true } }
+                expect((await captureWith({ controls, pitch: 11 })).bar).toBeNull()
+                expect((await captureWith({ controls, pitch: 10 })).bar).not.toBeNull()
+            })
+
+            test.each([
+                ['the container has no width', { containerWidth: 0 }],
+                ['the container has no height', { containerHeight: 0 }],
+                ['the two points are no distance apart', { meters: 0 }],
+            ])('is null when %s', async (_name, overrides) => {
+                const { bar } = await captureWith({ controls: { scaleBar: { show: true } }, ...overrides })
+                expect(bar).toBeNull()
+            })
+        })
+
+        // A north arrow needs only the bearing, which the adapter already
+        // holds; it is reported exactly when a compass is configured.
+        test.describe('compass', () => {
+            const captureWith = async ({ controls, bearing = 0 }) => {
+                const adapter = makeAdapter()
+                adapter._viewState.bearing = bearing
+                adapter._isOverlayMode = true
+                adapter._basemapOptions = { provider: 'maplibre', style: 'style://a', ...(controls ? { controls } : {}) }
+                adapter._container = document.createElement('div')
+                let renderHandler = null
+                adapter._basemap = {
+                    once: (_type, handler) => { renderHandler = handler },
+                    triggerRepaint: () => renderHandler(),
+                    getCanvas: () => ({
+                        width: 100,
+                        height: 50,
+                        toBlob: (callback, type) => callback(new Blob(['x'], { type })),
+                    }),
+                }
+                return (await adapter.captureScreenshot()).compass
+            }
+
+            test('reports the bearing when a compass is configured', async () => {
+                expect(await captureWith({ controls: { compass: { show: true } }, bearing: 37 })).toEqual({ bearing: 37 })
+            })
+
+            test('is null without a configured compass', async () => {
+                expect(await captureWith({ controls: { scaleBar: { show: true }, compass: { show: false } }, bearing: 37 })).toBeNull()
             })
         })
 
@@ -1055,6 +1203,29 @@ test.describe('DeckGLAdapter', () => {
             }
 
             await expect(adapter.captureScreenshot()).rejects.toThrow(/toBlob returned null/)
+        })
+
+        test('overlay mode rejects, rather than hanging, when the scale bar cannot be read', async () => {
+            const adapter = makeAdapter()
+            let renderHandler = null
+            adapter._isOverlayMode = true
+            adapter._basemapOptions = { provider: 'maplibre', style: 'style://a', controls: { scaleBar: { show: true } } }
+            const container = document.createElement('div')
+            Object.defineProperty(container, 'clientWidth', { value: 500 })
+            Object.defineProperty(container, 'clientHeight', { value: 300 })
+            adapter._container = container
+            adapter._basemap = {
+                once: (_type, handler) => { renderHandler = handler },
+                triggerRepaint: () => renderHandler(),
+                getCanvas: () => ({
+                    width: 256,
+                    height: 128,
+                    toBlob: (callback, type) => callback(new Blob(['x'], { type })),
+                }),
+                unproject: () => { throw new Error('map is gone') },
+            }
+
+            await expect(adapter.captureScreenshot()).rejects.toThrow(/map is gone/)
         })
 
         test('overlay mode rejects after the timeout if the render event never fires', async () => {
@@ -1110,12 +1281,15 @@ test.describe('DeckGLAdapter', () => {
 
             const result = await adapter.captureScreenshot()
             expect(redrawArg).toBe('screenshot')
+            // No basemap, so no library-drawn bar to report.
             expect(result).toEqual({
                 blob,
                 mimeType: 'image/png',
                 extension: 'png',
                 width: 300,
                 height: 200,
+                scaleBar: null,
+                compass: null,
             })
         })
 

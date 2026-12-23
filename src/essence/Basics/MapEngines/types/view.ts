@@ -68,6 +68,24 @@ export interface BasemapStyleEntry {
     style: string
 }
 
+/** A corner of the map a basemap control sits in. */
+export type BasemapControlPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+
+export type ScaleBarUnits = 'metric' | 'imperial'
+
+/**
+ * The basemap library's own controls, drawn by the basemap at its corners.
+ * A control is shown only when its `show` is true.
+ */
+export interface BasemapControls {
+    /** A scale bar, shown only when `show` is true; metric (m/km) unless
+     *  `units` says imperial (ft/mi). */
+    scaleBar?: { show?: boolean; units?: ScaleBarUnits; position?: BasemapControlPosition }
+    /** A compass that follows bearing and pitch and resets north on click,
+     *  shown only when `show` is true. */
+    compass?: { show?: boolean; position?: BasemapControlPosition }
+}
+
 /**
  * Configuration for an optional vector-tile basemap rendered beneath map layers
  * for both the deck.gl and Leaflet adapters.
@@ -105,6 +123,8 @@ export interface BasemapOptions {
      * styles (e.g. Streets, Satellite, Terrain) at runtime.
      */
     styles?: BasemapStyleEntry[]
+    /** Controls the basemap draws itself, such as a scale bar or compass. */
+    controls?: BasemapControls
 }
 
 /**
