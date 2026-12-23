@@ -1,6 +1,6 @@
 # Card Plugin — Design
 
-**Issue:** NASA-IMPACT/MMGIS#103
+**Issue:** team-odsi/veda-viz-framework#103
 **Date:** 2026-05-28 (revised post-implementation to match as-built code)
 **Status:** Implemented; in review
 

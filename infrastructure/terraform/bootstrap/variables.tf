@@ -7,11 +7,11 @@ variable "region" {
 variable "github_repository_id" {
   description = "GitHub's numeric id of the repository whose Actions runs may assume the OIDC roles. It never changes, so the trust survives a repository rename. Read it with `gh api repos/<owner>/<name> --jq .id`. Not a secret."
   type        = string
-  default     = "1135112903" # NASA-IMPACT/veda-viz-framework
+  default     = "1135112903" # team-odsi/veda-viz-framework
 }
 
 variable "github_repository_owner_id" {
   description = "GitHub's numeric id of the organization that owns the repository. Read it with `gh api repos/<owner>/<name> --jq .owner.id`. Not a secret."
   type        = string
-  default     = "22798984" # NASA-IMPACT
+  default     = "22798984" # team-odsi
 }

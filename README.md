@@ -68,7 +68,7 @@ To develop a plugin, refer to the [modern tool pattern](src/essence/Tools/MODERN
 1. Clone the repository and install its dependencies:
 
    ```bash
-   git clone git@github.com:NASA-IMPACT/veda-viz-framework.git
+   git clone git@github.com:team-odsi/veda-viz-framework.git
    cd veda-viz-framework
    npm ci
    ```
