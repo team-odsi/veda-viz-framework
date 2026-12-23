@@ -167,3 +167,25 @@ test.describe('basemap controls', () => {
         }
     })
 })
+
+// Both panes hold a container-wide map and show its leading slice, so a right
+// corner left at the map's edge is clipped away in each.
+test('a side-by-side pane pulls its right corners in to the edge of the slice it shows', () => {
+    const adapter = makeAdapter({ compass: { show: true } })
+    adapter._overlay = { props: { layers: [] }, setProps(p) { Object.assign(this.props, p) } }
+    adapter.enableComparison({ leftLayerIds: ['a'], rightLayerIds: ['b'], layout: 'sideBySide' })
+
+    const corners = adapter._sbsPanes.map((pane) => {
+        const right = document.createElement('div')
+        right.className = 'maplibregl-ctrl-top-right'
+        const left = document.createElement('div')
+        left.className = 'maplibregl-ctrl-top-left'
+        pane.mapDiv.append(right, left)
+        return { right, left }
+    })
+    adapter._comparisonDividerPos = 0.3
+    adapter._applySideBySideSplit()
+
+    expect(corners.map(({ right }) => right.style.right)).toEqual(['700px', '300px'])
+    expect(corners.map(({ left }) => left.style.right)).toEqual(['', ''])
+})

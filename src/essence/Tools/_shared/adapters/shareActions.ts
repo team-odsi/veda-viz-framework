@@ -87,10 +87,18 @@ async function applyLegend(
         compose = composeExportImage,
     } = deps
     if (!includeLegend && !screenshot.scaleBar && !screenshot.compass) return screenshot
+    let model: ExportLegendModel | null = null
+    if (includeLegend) {
+        try {
+            model = await getLegendModel()
+        } catch (err) {
+            console.warn('Share export: legend omitted', err)
+        }
+    }
     try {
-        return await compose(screenshot, includeLegend ? await getLegendModel() : null)
+        return await compose(screenshot, model)
     } catch (err) {
-        console.warn('Share export: legend omitted', err)
+        console.warn('Share export: decorations omitted', err)
         return screenshot
     }
 }

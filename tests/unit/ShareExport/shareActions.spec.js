@@ -390,6 +390,24 @@ test.describe('legend compositing in the downloads', () => {
         expect(result).toBe(screenshot)
     })
 
+    test('a legend model failure still paints the captured scale bar and compass', async () => {
+        const withBar = { ...screenshot, scaleBar: { label: '1 km', widthPx: 120 }, compass: { bearing: 30 } }
+        const composeCalls = []
+        const result = await downloadSharePng({
+            getScreenshot: async () => withBar,
+            download: () => {},
+            getLegendModel: async () => {
+                throw new Error('legend model blew up')
+            },
+            compose: async (shot, model) => {
+                composeCalls.push({ shot, model })
+                return composed
+            },
+        })
+        expect(composeCalls).toEqual([{ shot: withBar, model: null }])
+        expect(result).toBe(composed)
+    })
+
     // The PDF page is sized from the image it embeds, so measuring the
     // original would crop the band off the bottom of the page.
     test('buildPdf receives the composed height, not the original', async () => {

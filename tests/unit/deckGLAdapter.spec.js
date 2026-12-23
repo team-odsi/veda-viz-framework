@@ -1205,6 +1205,29 @@ test.describe('DeckGLAdapter', () => {
             await expect(adapter.captureScreenshot()).rejects.toThrow(/toBlob returned null/)
         })
 
+        test('overlay mode rejects, rather than hanging, when the scale bar cannot be read', async () => {
+            const adapter = makeAdapter()
+            let renderHandler = null
+            adapter._isOverlayMode = true
+            adapter._basemapOptions = { provider: 'maplibre', style: 'style://a', controls: { scaleBar: { show: true } } }
+            const container = document.createElement('div')
+            Object.defineProperty(container, 'clientWidth', { value: 500 })
+            Object.defineProperty(container, 'clientHeight', { value: 300 })
+            adapter._container = container
+            adapter._basemap = {
+                once: (_type, handler) => { renderHandler = handler },
+                triggerRepaint: () => renderHandler(),
+                getCanvas: () => ({
+                    width: 256,
+                    height: 128,
+                    toBlob: (callback, type) => callback(new Blob(['x'], { type })),
+                }),
+                unproject: () => { throw new Error('map is gone') },
+            }
+
+            await expect(adapter.captureScreenshot()).rejects.toThrow(/map is gone/)
+        })
+
         test('overlay mode rejects after the timeout if the render event never fires', async () => {
             vi.useFakeTimers()
             try {

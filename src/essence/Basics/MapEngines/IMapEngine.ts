@@ -18,7 +18,7 @@ import {
 import { MapEngineType } from './types/engine'
 
 /**
- * The on-screen scale bar as the capture saw it: its label and its length in
+ * The scale bar computed for the captured view: its label and its length in
  * *image* pixels, so an export can paint a bar that matches the screen.
  */
 export interface ExportScaleBar {

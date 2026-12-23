@@ -955,15 +955,18 @@ export class DeckGLAdapter implements IMapEngine<Deck, Layer, PickingInfo> {
                     const basemap = this._basemap
                     const onRender = () => {
                         clearTimeout(timeout)
-                        canvasToPngScreenshot(basemap.getCanvas()).then(
-                            (shot) =>
-                                resolve({
-                                    ...shot,
-                                    scaleBar: this._readScaleBar(shot.width),
-                                    compass: this._readCompass(),
-                                }),
-                            reject
-                        )
+                        try {
+                            // Read with the frame, so the bar and the pixels share a camera.
+                            const canvas = basemap.getCanvas()
+                            const scaleBar = this._readScaleBar(canvas.width)
+                            const compass = this._readCompass()
+                            canvasToPngScreenshot(canvas).then(
+                                (shot) => resolve({ ...shot, scaleBar, compass }),
+                                reject
+                            )
+                        } catch (err) {
+                            reject(err as Error)
+                        }
                     }
                     const timeout = setTimeout(() => {
                         // Unhook, or the listener stays armed to fire a wasted
@@ -2262,6 +2265,18 @@ export class DeckGLAdapter implements IMapEngine<Deck, Layer, PickingInfo> {
         } finally {
             this._sbsSyncing = wasSyncing
         }
+        this._insetPaneRightControls(left, width * (1 - pos))
+        this._insetPaneRightControls(right, width * pos)
+    }
+
+    // A pane's map is container-wide and clipped to its slice, so its right
+    // corners sit past the clip; pull them in by the width the pane hides.
+    private _insetPaneRightControls(pane: SideBySidePane, hiddenPx: number): void {
+        pane.mapDiv
+            ?.querySelectorAll<HTMLElement>('[class*="ctrl-top-right"], [class*="ctrl-bottom-right"]')
+            .forEach((corner) => {
+                corner.style.right = `${hiddenPx}px`
+            })
     }
 
     /**
@@ -2679,13 +2694,6 @@ export class DeckGLAdapter implements IMapEngine<Deck, Layer, PickingInfo> {
     }
 
     /**
-     * Apply a new view state to the `Deck` instance.
-     * Only used in standalone mode; overlay mode drives the camera through the basemap.
-     *
-     * When `options.animate` is absent or false, transition props are cleared so the
-     * camera jumps immediately.
-     */
-    /**
      * Adds the controls `basemap.controls` asks for to a basemap instance,
      * using the control classes of the library that built it. Controls live
      * on the map, not its style, so a style switch keeps them; a comparison
@@ -2717,6 +2725,13 @@ export class DeckGLAdapter implements IMapEngine<Deck, Layer, PickingInfo> {
         }
     }
 
+    /**
+     * Apply a new view state to the `Deck` instance.
+     * Only used in standalone mode; overlay mode drives the camera through the basemap.
+     *
+     * When `options.animate` is absent or false, transition props are cleared so the
+     * camera jumps immediately.
+     */
     private _applyViewState(state: DeckViewState, options?: ViewOptions): void {
         const nextState: DeckViewState = {
             ...state,

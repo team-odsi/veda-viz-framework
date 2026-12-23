@@ -20,7 +20,7 @@ export type ScopedMMGISAPI = {
     provide: (name: string, handler: (...args: unknown[]) => unknown) => EventCleanup
 }
 
-/** The on-screen scale bar as captured: its label and length in image pixels. */
+/** The scale bar computed for the captured view: its label and length in image pixels. */
 export type ExportScaleBar = { label: string; widthPx: number }
 
 /** The camera's bearing at capture, degrees clockwise from north. */

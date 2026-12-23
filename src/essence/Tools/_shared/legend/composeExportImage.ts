@@ -18,8 +18,8 @@ export type ComposeDeps = {
 
 /**
  * Decorates a captured map image: the scale bar the screen showed, painted at
- * the map's bottom-left corner with a north arrow beside it, and the legend
- * band appended below the map.
+ * the map's bottom-left corner whatever corner the screen has it in, with a
+ * north arrow beside it, and the legend band appended below the map.
  * The screenshot blob is the plugin/core boundary — decode it, draw onto a
  * canvas, re-encode in the same mime type. With neither a bar nor a legend
  * row to draw, the screenshot is returned untouched.
